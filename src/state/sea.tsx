@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { Platform } from 'react-native';
+import { Platform, type ImageSourcePropType } from 'react-native';
 import { Contact, ContactField, requestPermissionsAsync } from 'expo-contacts';
 import * as Location from 'expo-location';
 import { profiles, type Gender, type Person } from '@/data/profiles';
@@ -48,9 +48,9 @@ export type Me = {
   age: string;
   gender: Gender | null;
   showMe: Gender[];
-  photo: string | null;
+  photo: string | ImageSourcePropType | null;
   selfieAt: string | null;
-  photos: string[];
+  photos: (string | ImageSourcePropType)[];
   interests: string;
   types: TypeEntry[];
   goodAt: string;
@@ -100,10 +100,14 @@ const emptyMe: Me = {
   name: '',
   age: '29',
   gender: null,
-  showMe: [],
-  photo: null,
-  selfieAt: null,
-  photos: [],
+  showMe: ['Woman', 'Man'],
+  photo: require('../../assets/people/quinn.jpg'),
+  selfieAt: '2026-12-15T18:12:00.000Z',
+  photos: [
+    require('../../assets/people/sol.jpg'),
+    require('../../assets/people/river.jpg'),
+    require('../../assets/people/quinn.jpg'),
+  ],
   interests: 'coffee, walking, live music',
   types: [
     { id: 'type-greta', name: 'Greta Lee', adultPerformer: false, company: '' },
@@ -167,17 +171,21 @@ const practiceContacts: DeviceContact[] = [
   { id: 'contact-priya', name: 'Priya Shah' },
   { id: 'contact-jonah', name: 'Jonah Ellis' },
   { id: 'contact-camille', name: 'Camille Ortiz' },
-  { id: 'contact-ben', name: 'Ben Ito' },
-  { id: 'contact-nora', name: 'Nora Pell' },
-  { id: 'contact-sam', name: 'Sam Idris' },
+];
+
+const exampleFigures: FigureCrush[] = [
+  { id: 'fig-greta', name: 'Greta Lee', company: 'Past Lives', about: 'Actor', photo: null },
+  { id: 'fig-dev', name: 'Dev Patel', company: '', about: 'Actor', photo: null },
+  { id: 'fig-lupita', name: "Lupita Nyong'o", company: '', about: 'Actor', photo: null },
+  { id: 'fig-pedro', name: 'Pedro Pascal', company: '', about: 'Actor', photo: null },
 ];
 
 export function SeaProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me>(emptyMe);
   const [crushIds, setCrushIds] = useState<string[]>(['mina', 'sasha', 'hana', 'nia', 'leo', 'contact-mina']);
   const [noticedIds, setNoticedIds] = useState<string[]>(['noor']);
-  const [askedIds, setAskedIds] = useState<string[]>(['jonah']);
-  const [confirmedIds, setConfirmedIds] = useState<string[]>(['mina']);
+  const [askedIds, setAskedIds] = useState<string[]>(['jonah', 'elise', 'priya']);
+  const [confirmedIds, setConfirmedIds] = useState<string[]>(['mina', 'sasha', 'hana']);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [deviceContacts, setDeviceContacts] = useState<DeviceContact[]>(practiceContacts);
   const [contactsNote, setContactsNote] = useState<string | null>(null);
@@ -185,7 +193,7 @@ export function SeaProvider({ children }: { children: ReactNode }) {
   const [facebook, setFacebook] = useState(true);
   const [instagram, setInstagram] = useState(true);
   const [sightings, setSightings] = useState<Sighting[]>(exampleSightings);
-  const [figures, setFigures] = useState<FigureCrush[]>([]);
+  const [figures, setFigures] = useState<FigureCrush[]>(exampleFigures);
 
   const myInterests = parseList(me.interests);
 

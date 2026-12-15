@@ -1,17 +1,14 @@
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { Screen } from '@/components/Screen';
-import { Subtabs } from '@/components/Subtabs';
 import { Choice } from '@/components/ui';
 import { genders, profiles, type Gender } from '@/data/profiles';
 import { useSea, type Sighting } from '@/state/sea';
 import { colors } from '@/theme';
 
-export default function NearbyScreen() {
+export function RealLifeCrushes({ which }: { which: 'saw' | 'sawme' }) {
   const { sightings, addSighting, noticedIds, toggleNoticed, plans, confirmPlan } = useSea();
   const sawMe = profiles.filter((person) => person.noticedYou);
-  const [tab, setTab] = useState<'saw' | 'sawme'>('saw');
   const [gender, setGender] = useState<Gender | null>(null);
   const [wearing, setWearing] = useState('');
   const [distance, setDistance] = useState('');
@@ -21,14 +18,11 @@ export default function NearbyScreen() {
     gender !== null && wearing.trim().length > 0 && distance.trim().length > 0 && direction.trim().length > 0;
 
   async function save() {
-    if (!ready || saving) {
+    if (!ready || saving || !gender) {
       return;
     }
     setSaving(true);
     try {
-      if (!gender) {
-        return;
-      }
       await addSighting({ gender, wearing, distance, direction });
       setGender(null);
       setWearing('');
@@ -39,70 +33,9 @@ export default function NearbyScreen() {
     }
   }
 
-  return (
-    <Screen>
-      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>People nearby</Text>
-        <Subtabs
-          tabs={[
-            { id: 'saw', label: 'I saw and like' },
-            { id: 'sawme', label: 'Saw me' },
-          ]}
-          value={tab}
-          onChange={setTab}
-        />
-
-        {tab === 'saw' ? (
-          <>
-        <Text style={styles.label}>Gender</Text>
-        <View style={styles.genders}>
-          {genders.map((item) => (
-            <Choice
-              key={item}
-              label={item}
-              tone="sea"
-              selected={gender === item}
-              onPress={() => setGender(item)}
-            />
-          ))}
-        </View>
-        <Text style={styles.label}>Wearing</Text>
-        <TextInput
-          value={wearing}
-          onChangeText={setWearing}
-          placeholder="Blue jacket"
-          placeholderTextColor="#8AA0A4"
-          style={styles.input}
-        />
-        <Text style={styles.label}>How far</Text>
-        <TextInput
-          value={distance}
-          onChangeText={setDistance}
-          placeholder="Across the street"
-          placeholderTextColor="#8AA0A4"
-          style={styles.input}
-        />
-        <Text style={styles.label}>Direction</Text>
-        <TextInput
-          value={direction}
-          onChangeText={setDirection}
-          placeholder="North"
-          placeholderTextColor="#8AA0A4"
-          style={styles.input}
-        />
-        <View style={styles.add}>
-          <Choice label={saving ? 'Adding' : 'Add'} selected={ready && !saving} tone="sea" onPress={save} />
-        </View>
-        {sightings.length === 0 ? <Text style={styles.empty}>None yet.</Text> : null}
-        {sightings.map((sighting) => (
-          <SightingCard key={sighting.id} sighting={sighting} />
-        ))}
-          </>
-        ) : null}
-
-        {tab === 'sawme' ? (
-          <>
-        <Text style={styles.section}>Saw me</Text>
+  if (which === 'sawme') {
+    return (
+      <>
         {sawMe.length === 0 ? <Text style={styles.empty}>None yet.</Text> : null}
         {sawMe.map((person) => {
           const liked = noticedIds.includes(person.id);
@@ -136,10 +69,56 @@ export default function NearbyScreen() {
             </View>
           );
         })}
-          </>
-        ) : null}
-      </ScrollView>
-    </Screen>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Text style={styles.label}>Gender</Text>
+      <View style={styles.genders}>
+        {genders.map((item) => (
+          <Choice
+            key={item}
+            label={item}
+            tone="sea"
+            selected={gender === item}
+            onPress={() => setGender(item)}
+          />
+        ))}
+      </View>
+      <Text style={styles.label}>Wearing</Text>
+      <TextInput
+        value={wearing}
+        onChangeText={setWearing}
+        placeholder="Blue jacket"
+        placeholderTextColor="#8AA0A4"
+        style={styles.input}
+      />
+      <Text style={styles.label}>How far</Text>
+      <TextInput
+        value={distance}
+        onChangeText={setDistance}
+        placeholder="Across the street"
+        placeholderTextColor="#8AA0A4"
+        style={styles.input}
+      />
+      <Text style={styles.label}>Direction</Text>
+      <TextInput
+        value={direction}
+        onChangeText={setDirection}
+        placeholder="North"
+        placeholderTextColor="#8AA0A4"
+        style={styles.input}
+      />
+      <View style={styles.add}>
+        <Choice label={saving ? 'Adding' : 'Add'} selected={ready && !saving} tone="sea" onPress={save} />
+      </View>
+      {sightings.length === 0 ? <Text style={styles.empty}>None yet.</Text> : null}
+      {sightings.map((sighting) => (
+        <SightingCard key={sighting.id} sighting={sighting} />
+      ))}
+    </>
   );
 }
 
@@ -170,23 +149,6 @@ function SightingCard({ sighting }: { sighting: Sighting }) {
 }
 
 const styles = StyleSheet.create({
-  page: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 32,
-  },
-  title: {
-    marginTop: 4,
-    fontSize: 32,
-    fontWeight: '700',
-    color: colors.foam,
-  },
-  section: {
-    marginTop: 22,
-    fontSize: 20,
-    fontWeight: '700',
-    color: colors.foam,
-  },
   genders: {
     flexDirection: 'row',
     flexWrap: 'wrap',

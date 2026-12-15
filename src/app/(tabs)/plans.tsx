@@ -8,7 +8,7 @@ import type { Plan } from '@/logic/match';
 
 const reasonLabel = {
   crush: 'Mutual crush',
-  nearby: 'You both marked a sighting',
+  nearby: 'Real-life crush',
   alike: 'Shared taste',
 };
 

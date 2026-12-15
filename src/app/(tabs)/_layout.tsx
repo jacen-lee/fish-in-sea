@@ -21,8 +21,7 @@ export default function TabLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Open Sea' }} />
-      <Tabs.Screen name="know" options={{ title: 'Crush' }} />
-      <Tabs.Screen name="nearby" options={{ title: 'Nearby' }} />
+      <Tabs.Screen name="know" options={{ title: 'Crushes' }} />
       <Tabs.Screen name="plans" options={{ title: 'Dates' }} />
       <Tabs.Screen name="you" options={{ title: 'About Me' }} />
     </Tabs>

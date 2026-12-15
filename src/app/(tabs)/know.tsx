@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { RealLifeCrushes } from '@/components/RealLifeCrushes';
 import { Screen } from '@/components/Screen';
 import { Subtabs } from '@/components/Subtabs';
 import { Choice } from '@/components/ui';
@@ -26,9 +27,30 @@ export default function PeopleIKnowScreen() {
     addFigure,
     removeFigure,
   } = useSea();
-  const [tab, setTab] = useState<'contacts' | 'facebook' | 'instagram' | 'figures'>('contacts');
+  const [tab, setTab] = useState<'private' | 'public' | 'real'>('private');
+  const [realLife, setRealLife] = useState<'saw' | 'sawme'>('saw');
   const facebookPeople = facebook ? known.filter((person) => person.network === 'facebook') : [];
   const instagramPeople = instagram ? known.filter((person) => person.network === 'instagram') : [];
+  const peopleIKnow = [
+    ...deviceContacts.map((contact) => ({
+      id: contact.id,
+      name: contact.name,
+      source: 'Contacts',
+      person: null as Person | null,
+    })),
+    ...facebookPeople.map((person) => ({
+      id: person.id,
+      name: person.name,
+      source: 'Facebook',
+      person,
+    })),
+    ...instagramPeople.map((person) => ({
+      id: person.id,
+      name: person.name,
+      source: 'Instagram',
+      person,
+    })),
+  ].sort((a, b) => a.name.localeCompare(b.name));
   const selected =
     deviceContacts.filter((contact) => crushIds.includes(contact.id)).length +
     [...facebookPeople, ...instagramPeople].filter((person) => crushIds.includes(person.id)).length +
@@ -37,85 +59,74 @@ export default function PeopleIKnowScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>Crush</Text>
+        <Text style={styles.title}>Crushes</Text>
         <Text style={styles.count}>{selected === 0 ? 'None selected' : `${selected} selected`}</Text>
         <Subtabs
           tabs={[
-            { id: 'contacts', label: 'Contacts' },
-            { id: 'facebook', label: 'Facebook' },
-            { id: 'instagram', label: 'Instagram' },
-            { id: 'figures', label: 'Figures' },
+            { id: 'private', label: 'Private crush' },
+            { id: 'public', label: 'Public crush' },
+            { id: 'real', label: 'Real life crush' },
           ]}
           value={tab}
           onChange={setTab}
         />
-
-        {tab === 'contacts' ? (
+        {tab === 'private' ? (
           <>
-        <Text style={styles.group}>Contacts</Text>
-        {contactsOn ? null : (
-          <View style={styles.connect}>
+        <View style={styles.connect}>
+          {contactsOn ? null : (
             <Choice label="Connect" selected={false} tone="sea" onPress={() => void connectContacts()} />
-          </View>
-        )}
-        {contactsNote ? <Text style={styles.note}>{contactsNote}</Text> : null}
-        {deviceContacts.map((contact) => (
-          <NameRow
-            key={contact.id}
-            name={contact.name}
-            marked={crushIds.includes(contact.id)}
-            onPress={() => toggleCrush(contact.id)}
-          />
-        ))}
-          </>
-        ) : null}
-
-        {tab === 'facebook' ? (
-          <>
-        <Text style={styles.group}>Facebook</Text>
-        {facebook ? null : (
-          <View style={styles.connect}>
+          )}
+          {facebook ? null : (
             <Choice label="Connect" selected={false} tone="sea" onPress={toggleFacebook} />
-          </View>
-        )}
-        {facebookPeople.map((person) => (
-          <CrushRow
-            key={person.id}
-            person={person}
-            marked={crushIds.includes(person.id)}
-            onPress={() => toggleCrush(person.id)}
-          />
-        ))}
-          </>
-        ) : null}
-
-        {tab === 'instagram' ? (
-          <>
-        <Text style={styles.group}>Instagram</Text>
-        {instagram ? null : (
-          <View style={styles.connect}>
+          )}
+          {instagram ? null : (
             <Choice label="Connect" selected={false} tone="sea" onPress={toggleInstagram} />
-          </View>
+          )}
+        </View>
+        {contactsNote ? <Text style={styles.note}>{contactsNote}</Text> : null}
+        {peopleIKnow.map((item) =>
+          item.person ? (
+            <CrushRow
+              key={item.id}
+              person={item.person}
+              source={item.source}
+              marked={crushIds.includes(item.id)}
+              onPress={() => toggleCrush(item.id)}
+            />
+          ) : (
+            <NameRow
+              key={item.id}
+              name={item.name}
+              source={item.source}
+              marked={crushIds.includes(item.id)}
+              onPress={() => toggleCrush(item.id)}
+            />
+          ),
         )}
-        {instagramPeople.map((person) => (
-          <CrushRow
-            key={person.id}
-            person={person}
-            marked={crushIds.includes(person.id)}
-            onPress={() => toggleCrush(person.id)}
-          />
-        ))}
           </>
         ) : null}
 
-        {tab === 'figures' ? (
+        {tab === 'public' ? (
           <>
-        <Text style={styles.section}>Public figures</Text>
         <FigureForm onAdd={addFigure} />
         {figures.length === 0 ? <Text style={styles.note}>None yet.</Text> : null}
         {figures.map((figure) => (
           <FigureRow key={figure.id} figure={figure} onRemove={() => removeFigure(figure.id)} />
         ))}
+          </>
+        ) : null}
+
+        {tab === 'real' ? (
+          <>
+        <Subtabs
+          tabs={[
+            { id: 'saw', label: 'I saw' },
+            { id: 'sawme', label: 'Saw me' },
+          ]}
+          value={realLife}
+          onChange={setRealLife}
+        />
+        <RealLifeCrushes which={realLife} />
           </>
         ) : null}
       </ScrollView>
@@ -267,7 +278,17 @@ function FigureRow({ figure, onRemove }: { figure: FigureCrush; onRemove: () => 
   );
 }
 
-function NameRow({ name, marked, onPress }: { name: string; marked: boolean; onPress: () => void }) {
+function NameRow({
+  name,
+  source,
+  marked,
+  onPress,
+}: {
+  name: string;
+  source: string;
+  marked: boolean;
+  onPress: () => void;
+}) {
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -280,7 +301,9 @@ function NameRow({ name, marked, onPress }: { name: string; marked: boolean; onP
         <Text style={styles.letterText}>{name.slice(0, 1)}</Text>
       </View>
       <View style={styles.copy}>
-        <Text style={styles.name}>{name}</Text>
+        <Text style={styles.name}>
+          {name} · {source}
+        </Text>
       </View>
     </Pressable>
   );
@@ -288,10 +311,12 @@ function NameRow({ name, marked, onPress }: { name: string; marked: boolean; onP
 
 function CrushRow({
   person,
+  source,
   marked,
   onPress,
 }: {
   person: Person;
+  source: string;
   marked: boolean;
   onPress: () => void;
 }) {
@@ -307,7 +332,7 @@ function CrushRow({
       <Image source={person.photo} style={styles.avatar} />
       <View style={styles.copy}>
         <Text style={styles.name}>
-          {person.name}, {person.age}
+          {person.name}, {person.age} · {source}
         </Text>
         <Text style={styles.place}>{person.place}</Text>
         {mutual ? <Text style={styles.status}>Match</Text> : null}

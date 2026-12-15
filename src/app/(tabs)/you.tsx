@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ImageSourcePropType } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { GenderPicker } from '@/components/GenderPicker';
 import { Screen } from '@/components/Screen';
@@ -88,7 +88,7 @@ export default function YouScreen() {
         />
         {tab === 'selfie' ? (
           <>
-        {me.photo ? <Image source={{ uri: me.photo }} style={styles.profile} /> : null}
+        {me.photo ? <Image source={photoSource(me.photo)} style={styles.profile} /> : null}
         {me.selfieAt ? <Text style={styles.when}>{formatWhen(me.selfieAt)}</Text> : null}
         <Pressable
           accessibilityRole="button"
@@ -105,8 +105,8 @@ export default function YouScreen() {
           <>
         <Text style={styles.label}>Photos</Text>
         <View style={styles.photos}>
-          {me.photos.map((uri) => (
-            <Image key={uri} source={{ uri }} style={styles.extra} />
+          {me.photos.map((photo) => (
+            <Image key={photoKey(photo)} source={photoSource(photo)} style={styles.extra} />
           ))}
         </View>
         <Choice label={adding ? 'Adding' : 'Add a photo'} selected={false} tone="sea" onPress={() => void addPhoto()} />
@@ -154,6 +154,14 @@ export default function YouScreen() {
       </ScrollView>
     </Screen>
   );
+}
+
+function photoSource(photo: string | ImageSourcePropType): ImageSourcePropType {
+  return typeof photo === 'string' ? { uri: photo } : photo;
+}
+
+function photoKey(photo: string | ImageSourcePropType) {
+  return typeof photo === 'string' ? photo : String(photo);
 }
 
 function Field({
