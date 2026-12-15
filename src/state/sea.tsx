@@ -84,6 +84,7 @@ type SeaValue = {
   askToMeet: (id: string) => void;
   sightings: Sighting[];
   addSighting: (input: SightingInput) => Promise<void>;
+  removeSighting: (id: string) => void;
   figures: FigureCrush[];
   addFigure: (figure: FigureCrush) => void;
   removeFigure: (id: string) => void;
@@ -335,6 +336,7 @@ export function SeaProvider({ children }: { children: ReactNode }) {
       };
       setSightings((current) => [sighting, ...current]);
     },
+    removeSighting: (id) => setSightings((current) => current.filter((item) => item.id !== id)),
     figures,
     addFigure: (figure) => {
       setFigures((current) => [figure, ...current]);

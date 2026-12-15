@@ -7,7 +7,7 @@ import { useSea, type Sighting } from '@/state/sea';
 import { colors } from '@/theme';
 
 export function RealLifeCrushes({ which }: { which: 'saw' | 'sawme' }) {
-  const { sightings, addSighting, noticedIds, toggleNoticed, plans, confirmPlan } = useSea();
+  const { sightings, addSighting, removeSighting, noticedIds, toggleNoticed, plans, confirmPlan } = useSea();
   const sawMe = profiles.filter((person) => person.noticedYou);
   const [gender, setGender] = useState<Gender | null>(null);
   const [wearing, setWearing] = useState('');
@@ -34,10 +34,12 @@ export function RealLifeCrushes({ which }: { which: 'saw' | 'sawme' }) {
   }
 
   if (which === 'sawme') {
+    const crushed = sawMe.filter((person) => noticedIds.includes(person.id));
+    const open = sawMe.filter((person) => !noticedIds.includes(person.id));
     return (
       <>
-        {sawMe.length === 0 ? <Text style={styles.empty}>None yet.</Text> : null}
-        {sawMe.map((person) => {
+        {open.length === 0 ? <Text style={styles.empty}>None yet.</Text> : null}
+        {open.map((person) => {
           const liked = noticedIds.includes(person.id);
           const mutual = liked && person.noticedYou;
           const plan = plans.find((item) => item.reason === 'nearby' && item.person.id === person.id);
@@ -69,6 +71,26 @@ export function RealLifeCrushes({ which }: { which: 'saw' | 'sawme' }) {
             </View>
           );
         })}
+        <Text style={styles.crushedTitle}>Crushed</Text>
+        {crushed.length === 0 ? <Text style={styles.empty}>None yet.</Text> : null}
+        {crushed.map((person) => (
+          <View key={person.id} style={styles.card}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push(`/person/${person.id}` as Href)}
+              style={({ pressed }) => [styles.personTap, pressed && styles.pressed]}
+            >
+              <Image source={person.photo} style={styles.photo} />
+              <View style={styles.copy}>
+                <Text style={styles.name}>
+                  {person.name}, {person.age}
+                </Text>
+                <Text style={styles.meta}>{person.wearing}</Text>
+              </View>
+            </Pressable>
+            <Choice label="Remove" selected={false} onPress={() => toggleNoticed(person.id)} />
+          </View>
+        ))}
       </>
     );
   }
@@ -114,15 +136,16 @@ export function RealLifeCrushes({ which }: { which: 'saw' | 'sawme' }) {
       <View style={styles.add}>
         <Choice label={saving ? 'Adding' : 'Add'} selected={ready && !saving} tone="sea" onPress={save} />
       </View>
+      <Text style={styles.crushedTitle}>Crushed</Text>
       {sightings.length === 0 ? <Text style={styles.empty}>None yet.</Text> : null}
       {sightings.map((sighting) => (
-        <SightingCard key={sighting.id} sighting={sighting} />
+        <SightingCard key={sighting.id} sighting={sighting} onRemove={() => removeSighting(sighting.id)} />
       ))}
     </>
   );
 }
 
-function SightingCard({ sighting }: { sighting: Sighting }) {
+function SightingCard({ sighting, onRemove }: { sighting: Sighting; onRemove: () => void }) {
   const when = new Date(sighting.at).toLocaleString(undefined, {
     month: 'short',
     day: 'numeric',
@@ -144,6 +167,7 @@ function SightingCard({ sighting }: { sighting: Sighting }) {
       </Text>
       <Text style={styles.metaLight}>{when}</Text>
       {spot ? <Text style={styles.metaLight}>{spot}</Text> : null}
+      <Choice label="Remove" selected={false} onPress={onRemove} />
     </View>
   );
 }
@@ -173,6 +197,12 @@ const styles = StyleSheet.create({
   },
   add: {
     marginTop: 14,
+  },
+  crushedTitle: {
+    marginTop: 22,
+    fontSize: 20,
+    fontWeight: '700',
+    color: colors.foam,
   },
   empty: {
     marginTop: 12,

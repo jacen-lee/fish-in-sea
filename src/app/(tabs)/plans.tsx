@@ -27,7 +27,7 @@ export default function PlansScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.page}>
-        <Text style={styles.title}>Dates</Text>
+        <Text style={styles.title}>Date</Text>
         <Subtabs
           tabs={[
             { id: 'open', label: 'Open' },

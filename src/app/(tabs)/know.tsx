@@ -51,6 +51,8 @@ export default function PeopleIKnowScreen() {
       person,
     })),
   ].sort((a, b) => a.name.localeCompare(b.name));
+  const crushedPrivate = peopleIKnow.filter((item) => crushIds.includes(item.id));
+  const openPrivate = peopleIKnow.filter((item) => !crushIds.includes(item.id));
   const selected =
     deviceContacts.filter((contact) => crushIds.includes(contact.id)).length +
     [...facebookPeople, ...instagramPeople].filter((person) => crushIds.includes(person.id)).length +
@@ -59,7 +61,7 @@ export default function PeopleIKnowScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>Crushes</Text>
+        <Text style={styles.title}>Crush</Text>
         <Text style={styles.count}>{selected === 0 ? 'None selected' : `${selected} selected`}</Text>
         <Subtabs
           tabs={[
@@ -84,13 +86,30 @@ export default function PeopleIKnowScreen() {
           )}
         </View>
         {contactsNote ? <Text style={styles.note}>{contactsNote}</Text> : null}
-        {peopleIKnow.map((item) =>
+        <Text style={styles.section}>Crushed</Text>
+        {crushedPrivate.length === 0 ? <Text style={styles.note}>None yet.</Text> : null}
+        {crushedPrivate.map((item) => (
+          <View key={item.id} style={styles.crushed}>
+            {item.person ? (
+              <CrushRow
+                person={item.person}
+                source={item.source}
+                marked
+                onPress={() => toggleCrush(item.id)}
+              />
+            ) : (
+              <NameRow name={item.name} source={item.source} marked onPress={() => toggleCrush(item.id)} />
+            )}
+            <Choice label="Remove" selected={false} onPress={() => toggleCrush(item.id)} />
+          </View>
+        ))}
+        {openPrivate.map((item) =>
           item.person ? (
             <CrushRow
               key={item.id}
               person={item.person}
               source={item.source}
-              marked={crushIds.includes(item.id)}
+              marked={false}
               onPress={() => toggleCrush(item.id)}
             />
           ) : (
@@ -98,7 +117,7 @@ export default function PeopleIKnowScreen() {
               key={item.id}
               name={item.name}
               source={item.source}
-              marked={crushIds.includes(item.id)}
+              marked={false}
               onPress={() => toggleCrush(item.id)}
             />
           ),
@@ -109,6 +128,7 @@ export default function PeopleIKnowScreen() {
         {tab === 'public' ? (
           <>
         <FigureForm onAdd={addFigure} />
+        <Text style={styles.section}>Crushed</Text>
         {figures.length === 0 ? <Text style={styles.note}>None yet.</Text> : null}
         {figures.map((figure) => (
           <FigureRow key={figure.id} figure={figure} onRemove={() => removeFigure(figure.id)} />
@@ -381,6 +401,10 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: colors.foam,
+  },
+  crushed: {
+    gap: 8,
+    marginTop: 12,
   },
   note: {
     marginTop: 8,
