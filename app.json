@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "Fish in Sea",
+    "slug": "fish-in-sea",
+    "scheme": "fishinsea",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#07303A",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.fishinsea"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#07303A",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Fish in Sea uses your contacts to find people you already know. A crush stays private until they mark you too."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Fish in Sea uses a photo you choose for your profile.",
+          "cameraPermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Fish in Sea saves where you were when you log someone you saw."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
