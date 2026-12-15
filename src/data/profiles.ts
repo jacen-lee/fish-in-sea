@@ -11,14 +11,13 @@ export const timeSlots = [
 
 export type TimeSlot = (typeof timeSlots)[number];
 
-export const genders = ['Woman', 'Man', 'Nonbinary'] as const;
+export const genders = ['Woman', 'Man'] as const;
 
 export type Gender = (typeof genders)[number];
 
 export const genderPlural: Record<Gender, string> = {
   Woman: 'Women',
   Man: 'Men',
-  Nonbinary: 'Nonbinary people',
 };
 
 export type Person = {
@@ -39,6 +38,7 @@ export type Person = {
   wearing: string;
   nearby: boolean;
   crushesYou: boolean;
+  crushOn?: string[];
   noticedYou: boolean;
   readyToMeet: boolean;
   tint: string;
@@ -50,6 +50,21 @@ const places = [
   'North Jetty walk',
   'Lantern Hill lookout',
 ];
+
+export const selfieAt: Record<string, string> = {
+  mina: '2026-12-15T15:04:00.000Z',
+  sasha: '2026-12-15T13:22:00.000Z',
+  andre: '2026-12-14T23:41:00.000Z',
+  priya: '2026-12-15T16:18:00.000Z',
+  jonah: '2026-12-14T19:07:00.000Z',
+  leo: '2026-12-15T17:33:00.000Z',
+  noor: '2026-12-15T18:02:00.000Z',
+  elise: '2026-12-14T21:26:00.000Z',
+  hana: '2026-12-15T12:44:00.000Z',
+  nia: '2026-12-14T18:15:00.000Z',
+  mateo: '2026-12-15T19:28:00.000Z',
+  owen: '2026-12-15T11:53:00.000Z',
+};
 
 export function meetupPlace(id: string) {
   const index = [...id].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
@@ -64,7 +79,7 @@ export const profiles: Person[] = [
     name: 'Mina',
     age: 29,
     gender: 'Woman',
-    interestedIn: ['Man', 'Woman', 'Nonbinary'],
+    interestedIn: ['Man', 'Woman'],
     network: 'instagram',
     place: 'Harbor Steps',
     interests: ['coffee', 'walking', 'cooking'],
@@ -86,7 +101,7 @@ export const profiles: Person[] = [
     name: 'Sasha',
     age: 26,
     gender: 'Woman',
-    interestedIn: ['Man', 'Woman', 'Nonbinary'],
+    interestedIn: ['Man', 'Woman'],
     network: 'instagram',
     place: 'Salt Market',
     interests: ['live music', 'morning swims', 'thrift shops'],
@@ -105,6 +120,7 @@ export const profiles: Person[] = [
   {
     id: 'andre',
     photo: require('../../assets/people/andre.jpg'),
+    crushOn: ['mina'],
     name: 'Andre',
     age: 33,
     gender: 'Man',
@@ -142,17 +158,18 @@ export const profiles: Person[] = [
     wearing: 'Green wool coat, canvas tote',
     nearby: true,
     crushesYou: false,
-    noticedYou: false,
+    noticedYou: true,
     readyToMeet: false,
     tint: '#2E6B4F',
   },
   {
     id: 'jonah',
     photo: require('../../assets/people/jonah.jpg'),
+    crushOn: ['leo'],
     name: 'Jonah',
     age: 31,
     gender: 'Man',
-    interestedIn: ['Woman', 'Nonbinary'],
+    interestedIn: ['Woman'],
     network: 'facebook',
     place: 'North Jetty',
     interests: ['drums', 'breakfast', 'ferries'],
@@ -174,7 +191,7 @@ export const profiles: Person[] = [
     name: 'Leo',
     age: 34,
     gender: 'Man',
-    interestedIn: ['Woman', 'Man', 'Nonbinary'],
+    interestedIn: ['Woman', 'Man'],
     network: 'instagram',
     place: 'West Breakwater',
     interests: ['photography', 'walking', 'coffee'],
@@ -191,34 +208,12 @@ export const profiles: Person[] = [
     tint: '#245E73',
   },
   {
-    id: 'river',
-    photo: require('../../assets/people/river.jpg'),
-    name: 'River',
-    age: 28,
-    gender: 'Nonbinary',
-    interestedIn: ['Woman', 'Man', 'Nonbinary'],
-    network: 'instagram',
-    place: 'Ferry Landing',
-    interests: ['ceramics', 'coffee', 'night walks'],
-    type: ['Janelle Monáe', 'a potter'],
-    goodAt: 'Making a room feel calmer than it was',
-    taste: 'Handmade mugs and long night walks',
-    character: 'Remembers the small thing you mentioned once',
-    availability: ['Weekday evening', 'Saturday afternoon'],
-    wearing: 'Olive jacket, clay on one sleeve',
-    nearby: true,
-    crushesYou: true,
-    noticedYou: true,
-    readyToMeet: true,
-    tint: '#6B5B3E',
-  },
-  {
     id: 'noor',
     photo: require('../../assets/people/noor.jpg'),
     name: 'Noor',
     age: 30,
     gender: 'Woman',
-    interestedIn: ['Man', 'Woman', 'Nonbinary'],
+    interestedIn: ['Man', 'Woman'],
     network: 'instagram',
     place: 'Glasshouse',
     interests: ['books', 'swimming', 'markets'],
@@ -252,7 +247,7 @@ export const profiles: Person[] = [
     wearing: 'Rust sweater',
     nearby: true,
     crushesYou: false,
-    noticedYou: false,
+    noticedYou: true,
     readyToMeet: true,
     tint: '#A15A3A',
   },
@@ -262,7 +257,7 @@ export const profiles: Person[] = [
     name: 'Hana',
     age: 25,
     gender: 'Woman',
-    interestedIn: ['Man', 'Woman', 'Nonbinary'],
+    interestedIn: ['Man', 'Woman'],
     network: 'instagram',
     place: 'Tide Pool',
     interests: ['film', 'noodles', 'bikes'],
@@ -274,7 +269,7 @@ export const profiles: Person[] = [
     wearing: 'Striped shirt',
     nearby: false,
     crushesYou: true,
-    noticedYou: false,
+    noticedYou: true,
     readyToMeet: true,
     tint: '#3E5C8A',
   },
@@ -284,7 +279,7 @@ export const profiles: Person[] = [
     name: 'Nia',
     age: 33,
     gender: 'Woman',
-    interestedIn: ['Woman', 'Nonbinary'],
+    interestedIn: ['Woman'],
     network: 'facebook',
     place: 'Orchard Steps',
     interests: ['gardens', 'bread', 'swimming'],
@@ -303,10 +298,11 @@ export const profiles: Person[] = [
   {
     id: 'mateo',
     photo: require('../../assets/people/mateo.jpg'),
+    crushOn: ['hana'],
     name: 'Mateo',
     age: 29,
     gender: 'Man',
-    interestedIn: ['Woman', 'Nonbinary'],
+    interestedIn: ['Woman'],
     network: 'instagram',
     place: 'South Lock',
     interests: ['soccer', 'cooking', 'trains'],
@@ -325,6 +321,7 @@ export const profiles: Person[] = [
   {
     id: 'owen',
     photo: require('../../assets/people/owen.jpg'),
+    crushOn: ['sasha'],
     name: 'Owen',
     age: 27,
     gender: 'Man',
@@ -343,49 +340,5 @@ export const profiles: Person[] = [
     noticedYou: true,
     readyToMeet: false,
     tint: '#3F6B4A',
-  },
-  {
-    id: 'sol',
-    photo: require('../../assets/people/sol.jpg'),
-    name: 'Sol',
-    age: 31,
-    gender: 'Nonbinary',
-    interestedIn: ['Woman', 'Man', 'Nonbinary'],
-    network: 'instagram',
-    place: 'Kelp Garden',
-    interests: ['plants', 'drawing', 'ferries'],
-    type: ['Janelle Monáe', 'a gardener'],
-    goodAt: 'Noticing when a room needs quieter light',
-    taste: 'Ferry rides and pencil drawings',
-    character: 'Saves you a seat without announcing it',
-    availability: ['Friday night', 'Sunday evening'],
-    wearing: 'Indigo coat',
-    nearby: true,
-    crushesYou: true,
-    noticedYou: true,
-    readyToMeet: true,
-    tint: '#3A4E86',
-  },
-  {
-    id: 'quinn',
-    photo: require('../../assets/people/quinn.jpg'),
-    name: 'Quinn',
-    age: 24,
-    gender: 'Nonbinary',
-    interestedIn: ['Woman', 'Nonbinary'],
-    network: 'instagram',
-    place: 'Old Lighthouse',
-    interests: ['poetry', 'swimming', 'records'],
-    type: ['Greta Lee', 'a poet'],
-    goodAt: 'Finding the one song that fits the room',
-    taste: 'Used records and cold swims',
-    character: 'Says the kind thing without making it a speech',
-    availability: ['Saturday afternoon', 'Sunday evening'],
-    wearing: 'Cream knit sweater',
-    nearby: false,
-    crushesYou: false,
-    noticedYou: false,
-    readyToMeet: true,
-    tint: '#C4A574',
   },
 ];

@@ -1,24 +1,84 @@
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { Screen } from '@/components/Screen';
+import { Subtabs } from '@/components/Subtabs';
+import { Choice } from '@/components/ui';
 import type { Person } from '@/data/profiles';
-import { useSea } from '@/state/sea';
+import { findPeople, type FoundPerson } from '@/logic/findPerson';
+import { useSea, type FigureCrush } from '@/state/sea';
 import { colors } from '@/theme';
 
 export default function PeopleIKnowScreen() {
-  const { people, crushIds, toggleCrush } = useSea();
-  const selected = people.filter((person) => crushIds.includes(person.id)).length;
+  const {
+    known,
+    deviceContacts,
+    crushIds,
+    toggleCrush,
+    contactsOn,
+    contactsNote,
+    facebook,
+    instagram,
+    connectContacts,
+    toggleFacebook,
+    toggleInstagram,
+    figures,
+    addFigure,
+    removeFigure,
+  } = useSea();
+  const [tab, setTab] = useState<'contacts' | 'facebook' | 'instagram' | 'figures'>('contacts');
+  const facebookPeople = facebook ? known.filter((person) => person.network === 'facebook') : [];
+  const instagramPeople = instagram ? known.filter((person) => person.network === 'instagram') : [];
+  const selected =
+    deviceContacts.filter((contact) => crushIds.includes(contact.id)).length +
+    [...facebookPeople, ...instagramPeople].filter((person) => crushIds.includes(person.id)).length +
+    figures.length;
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.page}>
+      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>Crush</Text>
-        <Text style={styles.count}>
-          {selected === 0 ? 'None selected' : `${selected} selected`}
-        </Text>
-        {people.length === 0 ? (
-          <Text style={styles.count}>No one yet.</Text>
+        <Text style={styles.count}>{selected === 0 ? 'None selected' : `${selected} selected`}</Text>
+        <Subtabs
+          tabs={[
+            { id: 'contacts', label: 'Contacts' },
+            { id: 'facebook', label: 'Facebook' },
+            { id: 'instagram', label: 'Instagram' },
+            { id: 'figures', label: 'Figures' },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
+
+        {tab === 'contacts' ? (
+          <>
+        <Text style={styles.group}>Contacts</Text>
+        {contactsOn ? null : (
+          <View style={styles.connect}>
+            <Choice label="Connect" selected={false} tone="sea" onPress={() => void connectContacts()} />
+          </View>
+        )}
+        {contactsNote ? <Text style={styles.note}>{contactsNote}</Text> : null}
+        {deviceContacts.map((contact) => (
+          <NameRow
+            key={contact.id}
+            name={contact.name}
+            marked={crushIds.includes(contact.id)}
+            onPress={() => toggleCrush(contact.id)}
+          />
+        ))}
+          </>
         ) : null}
-        {people.map((person) => (
+
+        {tab === 'facebook' ? (
+          <>
+        <Text style={styles.group}>Facebook</Text>
+        {facebook ? null : (
+          <View style={styles.connect}>
+            <Choice label="Connect" selected={false} tone="sea" onPress={toggleFacebook} />
+          </View>
+        )}
+        {facebookPeople.map((person) => (
           <CrushRow
             key={person.id}
             person={person}
@@ -26,8 +86,203 @@ export default function PeopleIKnowScreen() {
             onPress={() => toggleCrush(person.id)}
           />
         ))}
+          </>
+        ) : null}
+
+        {tab === 'instagram' ? (
+          <>
+        <Text style={styles.group}>Instagram</Text>
+        {instagram ? null : (
+          <View style={styles.connect}>
+            <Choice label="Connect" selected={false} tone="sea" onPress={toggleInstagram} />
+          </View>
+        )}
+        {instagramPeople.map((person) => (
+          <CrushRow
+            key={person.id}
+            person={person}
+            marked={crushIds.includes(person.id)}
+            onPress={() => toggleCrush(person.id)}
+          />
+        ))}
+          </>
+        ) : null}
+
+        {tab === 'figures' ? (
+          <>
+        <Text style={styles.section}>Public figures</Text>
+        <FigureForm onAdd={addFigure} />
+        {figures.length === 0 ? <Text style={styles.note}>None yet.</Text> : null}
+        {figures.map((figure) => (
+          <FigureRow key={figure.id} figure={figure} onRemove={() => removeFigure(figure.id)} />
+        ))}
+          </>
+        ) : null}
       </ScrollView>
     </Screen>
+  );
+}
+
+function FigureForm({ onAdd }: { onAdd: (figure: FigureCrush) => void }) {
+  const [name, setName] = useState('');
+  const [company, setCompany] = useState('');
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [matches, setMatches] = useState<FoundPerson[]>([]);
+  const [picked, setPicked] = useState<FoundPerson | null>(null);
+  const [searched, setSearched] = useState(false);
+  const [finding, setFinding] = useState(false);
+
+  async function find() {
+    if (name.trim().length === 0 || finding) {
+      return;
+    }
+    setFinding(true);
+    setPicked(null);
+    try {
+      const next = await findPeople(name, company);
+      setMatches(next);
+      setSearched(true);
+    } catch {
+      setMatches([]);
+      setSearched(true);
+    } finally {
+      setFinding(false);
+    }
+  }
+
+  async function pickPicture() {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (!result.canceled) {
+      setPhoto(result.assets[0].uri);
+    }
+  }
+
+  function add() {
+    const chosen = picked?.name ?? (searched && matches.length === 0 ? name.trim() : '');
+    if (chosen.length === 0) {
+      return;
+    }
+    onAdd({
+      id: `${Date.now()}`,
+      name: chosen,
+      company: company.trim(),
+      photo: photo ?? picked?.photo ?? null,
+      about: picked?.about ?? '',
+    });
+    setName('');
+    setCompany('');
+    setPhoto(null);
+    setMatches([]);
+    setPicked(null);
+    setSearched(false);
+  }
+
+  const ready = picked !== null || (searched && matches.length === 0 && name.trim().length > 0);
+
+  return (
+    <View>
+      <Text style={styles.label}>Name</Text>
+      <TextInput
+        value={name}
+        onChangeText={(value) => {
+          setName(value);
+          setPicked(null);
+          setSearched(false);
+          setMatches([]);
+        }}
+        placeholder="Greta Lee"
+        placeholderTextColor="#8AA0A4"
+        style={styles.input}
+      />
+      <Text style={styles.label}>Company</Text>
+      <TextInput
+        value={company}
+        onChangeText={setCompany}
+        placeholder="Optional"
+        placeholderTextColor="#8AA0A4"
+        style={styles.input}
+      />
+      <View style={styles.actions}>
+        <Choice label={photo ? 'Picture added' : 'Picture'} selected={photo !== null} tone="sea" onPress={() => void pickPicture()} />
+        <Choice label={finding ? 'Finding' : 'Find'} selected={false} tone="sea" onPress={() => void find()} />
+      </View>
+      {photo ? <Image source={{ uri: photo }} style={styles.preview} /> : null}
+      {searched && matches.length === 0 ? <Text style={styles.note}>No one found.</Text> : null}
+      {matches.map((person) => {
+        const on = picked?.name === person.name && picked.about === person.about;
+        return (
+          <Pressable
+            key={`${person.name}:${person.about}`}
+            accessibilityRole="button"
+            onPress={() => setPicked(person)}
+            style={({ pressed }) => [styles.match, on && styles.matchOn, pressed && styles.pressed]}
+          >
+            {person.photo ? (
+              <Image source={{ uri: person.photo }} style={styles.avatar} />
+            ) : (
+              <View style={styles.letter}>
+                <Text style={styles.letterText}>{person.name.slice(0, 1)}</Text>
+              </View>
+            )}
+            <View style={styles.copy}>
+              <Text style={styles.name}>{person.name}</Text>
+              {person.about ? <Text style={styles.place}>{person.about}</Text> : null}
+            </View>
+          </Pressable>
+        );
+      })}
+      <View style={styles.actions}>
+        <Choice label="Add" selected={ready} tone="sea" onPress={add} />
+      </View>
+    </View>
+  );
+}
+
+function FigureRow({ figure, onRemove }: { figure: FigureCrush; onRemove: () => void }) {
+  const detail = [figure.company, figure.about].filter((part) => part.length > 0).join(' · ');
+  return (
+    <View style={styles.card}>
+      {figure.photo ? (
+        <Image source={{ uri: figure.photo }} style={styles.avatar} />
+      ) : (
+        <View style={styles.letter}>
+          <Text style={styles.letterText}>{figure.name.slice(0, 1)}</Text>
+        </View>
+      )}
+      <View style={styles.copy}>
+        <Text style={styles.name}>{figure.name}</Text>
+        {detail ? <Text style={styles.place}>{detail}</Text> : null}
+        <Choice label="Remove" selected={false} onPress={onRemove} />
+      </View>
+    </View>
+  );
+}
+
+function NameRow({ name, marked, onPress }: { name: string; marked: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: marked }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, marked && styles.cardOn, pressed && styles.pressed]}
+    >
+      <Check marked={marked} />
+      <View style={styles.letter}>
+        <Text style={styles.letterText}>{name.slice(0, 1)}</Text>
+      </View>
+      <View style={styles.copy}>
+        <Text style={styles.name}>{name}</Text>
+      </View>
+    </Pressable>
   );
 }
 
@@ -41,8 +296,6 @@ function CrushRow({
   onPress: () => void;
 }) {
   const mutual = marked && person.crushesYou;
-  const status = mutual ? 'Match' : '';
-
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -50,19 +303,24 @@ function CrushRow({
       onPress={onPress}
       style={({ pressed }) => [styles.card, marked && styles.cardOn, pressed && styles.pressed]}
     >
-      <View style={[styles.check, marked && styles.checkOn]}>
-        {marked ? <Text style={styles.checkMark}>✓</Text> : null}
-      </View>
+      <Check marked={marked} />
       <Image source={person.photo} style={styles.avatar} />
       <View style={styles.copy}>
         <Text style={styles.name}>
-          {person.name}
-          {person.age > 0 ? `, ${person.age}` : ''}
+          {person.name}, {person.age}
         </Text>
         <Text style={styles.place}>{person.place}</Text>
-        {status ? <Text style={styles.status}>{status}</Text> : null}
+        {mutual ? <Text style={styles.status}>Match</Text> : null}
       </View>
     </Pressable>
+  );
+}
+
+function Check({ marked }: { marked: boolean }) {
+  return (
+    <View style={[styles.check, marked && styles.checkOn]}>
+      {marked ? <Text style={styles.checkMark}>✓</Text> : null}
+    </View>
   );
 }
 
@@ -72,31 +330,70 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 32,
   },
-  kicker: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    color: colors.mist,
-  },
   title: {
     marginTop: 4,
     fontSize: 32,
     fontWeight: '700',
     color: colors.foam,
   },
-  lead: {
-    marginTop: 10,
-    fontSize: 16,
-    lineHeight: 23,
+  section: {
+    marginTop: 22,
+    fontSize: 20,
+    fontWeight: '700',
+    color: colors.foam,
+  },
+  group: {
+    marginTop: 16,
+    marginBottom: 8,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
     color: colors.mist,
   },
   count: {
     marginTop: 16,
-    marginBottom: 12,
     fontSize: 14,
     fontWeight: '700',
     color: colors.foam,
+  },
+  note: {
+    marginTop: 8,
+    marginBottom: 8,
+    fontSize: 15,
+    color: colors.mist,
+  },
+  label: {
+    marginTop: 14,
+    marginBottom: 8,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: colors.foam,
+  },
+  input: {
+    backgroundColor: colors.card,
+    color: colors.ink,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 16,
+  },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 14,
+  },
+  connect: {
+    marginBottom: 8,
+  },
+  preview: {
+    width: 72,
+    height: 72,
+    borderRadius: 16,
+    marginTop: 12,
   },
   card: {
     flexDirection: 'row',
@@ -108,6 +405,18 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   cardOn: {
+    backgroundColor: '#F8E7E1',
+  },
+  match: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.card,
+    borderRadius: 18,
+    padding: 14,
+    marginTop: 10,
+  },
+  matchOn: {
     backgroundColor: '#F8E7E1',
   },
   pressed: {
@@ -136,8 +445,22 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 26,
   },
+  letter: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  letterText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.ink,
+  },
   copy: {
     flex: 1,
+    gap: 4,
   },
   name: {
     fontSize: 17,
@@ -145,14 +468,11 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   place: {
-    marginTop: 2,
     color: colors.muted,
     fontSize: 14,
   },
   status: {
-    marginTop: 4,
     fontSize: 13,
-    lineHeight: 18,
     color: colors.muted,
   },
 });

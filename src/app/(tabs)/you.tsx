@@ -1,20 +1,120 @@
-import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { GenderPicker } from '@/components/GenderPicker';
 import { Screen } from '@/components/Screen';
+import { Subtabs } from '@/components/Subtabs';
 import { Choice } from '@/components/ui';
 import { timeSlots } from '@/data/profiles';
+import { formatWhen } from '@/logic/time';
 import { useSea } from '@/state/sea';
 import { colors } from '@/theme';
 
 export default function YouScreen() {
   const { me, updateMe, toggleTime } = useSea();
+  const [tab, setTab] = useState<'selfie' | 'photos' | 'about'>('selfie');
+  const [adding, setAdding] = useState(false);
+  const [taking, setTaking] = useState(false);
+  const [cameraNote, setCameraNote] = useState<string | null>(null);
+
+  async function takeSelfie() {
+    if (taking) {
+      return;
+    }
+    setTaking(true);
+    setCameraNote(null);
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) {
+        setCameraNote('Camera access was not allowed.');
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        cameraType: ImagePicker.CameraType.front,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      if (result.canceled) {
+        return;
+      }
+      updateMe({
+        photo: result.assets[0].uri,
+        selfieAt: new Date().toISOString(),
+        faceChecked: true,
+      });
+    } catch {
+      setCameraNote('The camera could not be opened.');
+    } finally {
+      setTaking(false);
+    }
+  }
+
+  async function addPhoto() {
+    if (adding) {
+      return;
+    }
+    setAdding(true);
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.8,
+      });
+      if (!result.canceled) {
+        updateMe({ photos: [...me.photos, result.assets[0].uri] });
+      }
+    } finally {
+      setAdding(false);
+    }
+  }
 
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>{me.name.trim() || 'About Me'}</Text>
+        <Subtabs
+          tabs={[
+            { id: 'selfie', label: 'Selfie' },
+            { id: 'photos', label: 'Photos' },
+            { id: 'about', label: 'About' },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
+        {tab === 'selfie' ? (
+          <>
+        {me.photo ? <Image source={{ uri: me.photo }} style={styles.profile} /> : null}
+        {me.selfieAt ? <Text style={styles.when}>{formatWhen(me.selfieAt)}</Text> : null}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void takeSelfie()}
+          style={({ pressed }) => [styles.retake, pressed && styles.pressed]}
+        >
+          <Text style={styles.retakeLabel}>{taking ? 'Opening camera' : me.photo ? 'Retake selfie' : 'Take a selfie'}</Text>
+        </Pressable>
+        {cameraNote ? <Text style={styles.when}>{cameraNote}</Text> : null}
+          </>
+        ) : null}
 
+        {tab === 'photos' ? (
+          <>
+        <Text style={styles.label}>Photos</Text>
+        <View style={styles.photos}>
+          {me.photos.map((uri) => (
+            <Image key={uri} source={{ uri }} style={styles.extra} />
+          ))}
+        </View>
+        <Choice label={adding ? 'Adding' : 'Add a photo'} selected={false} tone="sea" onPress={() => void addPhoto()} />
+          </>
+        ) : null}
+
+        {tab === 'about' ? (
+          <>
         <View style={styles.field}>
           <GenderPicker />
         </View>
@@ -32,13 +132,6 @@ export default function YouScreen() {
           placeholder="coffee, walking, live music"
           onChangeText={(interests) => updateMe({ interests })}
         />
-        <Field
-          label="Your type"
-          value={me.type}
-          placeholder="Public figures you are drawn to"
-          multiline
-          onChangeText={(type) => updateMe({ type })}
-        />
         <Field label="What you're good at" value={me.goodAt} placeholder="The skill people ask you for" onChangeText={(goodAt) => updateMe({ goodAt })} />
         <Field label="Your taste" value={me.taste} placeholder="What you choose when you can choose" onChangeText={(taste) => updateMe({ taste })} />
         <Field label="How you treat people" value={me.character} placeholder="The part that does not show in a photo" onChangeText={(character) => updateMe({ character })} />
@@ -55,14 +148,9 @@ export default function YouScreen() {
             />
           ))}
         </View>
+          </>
+        ) : null}
 
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/check')}
-          style={({ pressed }) => [styles.check, pressed && styles.pressed]}
-        >
-          <Text style={styles.checkTitle}>{me.faceChecked ? 'Face check done' : 'Face check'}</Text>
-        </Pressable>
       </ScrollView>
     </Screen>
   );
@@ -117,6 +205,37 @@ const styles = StyleSheet.create({
     fontSize: 32,
     fontWeight: '700',
     color: colors.foam,
+  },
+  profile: {
+    width: 140,
+    height: 140,
+    borderRadius: 28,
+    marginTop: 16,
+  },
+  when: {
+    marginTop: 8,
+    fontSize: 15,
+    color: colors.mist,
+  },
+  retake: {
+    marginTop: 12,
+    alignSelf: 'flex-start',
+  },
+  retakeLabel: {
+    color: colors.coral,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  photos: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 12,
+  },
+  extra: {
+    width: 84,
+    height: 84,
+    borderRadius: 16,
   },
   note: {
     marginTop: 8,

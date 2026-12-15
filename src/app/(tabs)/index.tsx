@@ -1,38 +1,47 @@
+import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { Screen } from '@/components/Screen';
+import { Subtabs } from '@/components/Subtabs';
 import { useSea } from '@/state/sea';
 import { colors } from '@/theme';
 
-export default function HomeScreen() {
-  const { people, crushIds, noticedIds, interestScore } = useSea();
-  const unmatched = people
-    .filter((person) => {
-      const mutualCrush = crushIds.includes(person.id) && person.crushesYou;
-      const mutualShore = noticedIds.includes(person.id) && person.noticedYou;
-      return !mutualCrush && !mutualShore;
-    })
-    .sort((a, b) => score(b) - score(a));
+type SeaTab = 'crushes' | 'taste';
 
-  function score(person: (typeof people)[number]) {
-    const match = interestScore(person);
-    return match.interests.length * 2 + match.type.length * 3;
-  }
+export default function HomeScreen() {
+  const { people, crushIds, noticedIds, interestScore, crushMatch } = useSea();
+  const [tab, setTab] = useState<SeaTab>('crushes');
+  const unmatched = people.filter((person) => {
+    const mutualCrush = crushIds.includes(person.id) && person.crushesYou;
+    const mutualShore = noticedIds.includes(person.id) && person.noticedYou;
+    return !mutualCrush && !mutualShore && !crushIds.includes(person.id);
+  });
+  const shown =
+    tab === 'crushes'
+      ? [...unmatched]
+          .filter((person) => crushMatch(person).length > 0)
+          .sort((a, b) => crushMatch(b).length - crushMatch(a).length)
+      : [...unmatched]
+          .filter((person) => interestScore(person).interests.length > 0)
+          .sort(
+            (a, b) => interestScore(b).interests.length - interestScore(a).interests.length,
+          );
 
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.page}>
         <Text style={styles.title}>Open Sea</Text>
-        {unmatched.length === 0 ? (
-          <Text style={styles.empty}>
-            {people.length === 0
-              ? 'No one yet.'
-              : 'All matched.'}
-          </Text>
-        ) : null}
-        {unmatched.map((person) => {
-          const match = interestScore(person);
-          const shared = [...match.interests, ...match.type];
+        <Subtabs
+          tabs={[
+            { id: 'crushes', label: 'Crushes' },
+            { id: 'taste', label: 'Taste' },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
+        {shown.length === 0 ? <Text style={styles.empty}>No one yet.</Text> : null}
+        {shown.map((person) => {
+          const shared = tab === 'crushes' ? crushMatch(person) : interestScore(person).interests;
           return (
             <Pressable
               key={person.id}

@@ -2,18 +2,23 @@ import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { Screen } from '@/components/Screen';
+import { Subtabs } from '@/components/Subtabs';
 import { Choice } from '@/components/ui';
+import { genders, profiles, type Gender } from '@/data/profiles';
 import { useSea, type Sighting } from '@/state/sea';
 import { colors } from '@/theme';
 
 export default function NearbyScreen() {
-  const { people, sightings, addSighting } = useSea();
-  const sawMe = people.filter((person) => person.noticedYou);
+  const { sightings, addSighting, noticedIds, toggleNoticed, plans, confirmPlan } = useSea();
+  const sawMe = profiles.filter((person) => person.noticedYou);
+  const [tab, setTab] = useState<'saw' | 'sawme'>('saw');
+  const [gender, setGender] = useState<Gender | null>(null);
   const [wearing, setWearing] = useState('');
   const [distance, setDistance] = useState('');
   const [direction, setDirection] = useState('');
   const [saving, setSaving] = useState(false);
-  const ready = wearing.trim().length > 0 && distance.trim().length > 0 && direction.trim().length > 0;
+  const ready =
+    gender !== null && wearing.trim().length > 0 && distance.trim().length > 0 && direction.trim().length > 0;
 
   async function save() {
     if (!ready || saving) {
@@ -21,7 +26,11 @@ export default function NearbyScreen() {
     }
     setSaving(true);
     try {
-      await addSighting({ wearing, distance, direction });
+      if (!gender) {
+        return;
+      }
+      await addSighting({ gender, wearing, distance, direction });
+      setGender(null);
       setWearing('');
       setDistance('');
       setDirection('');
@@ -34,8 +43,29 @@ export default function NearbyScreen() {
     <Screen>
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>People nearby</Text>
+        <Subtabs
+          tabs={[
+            { id: 'saw', label: 'I saw and like' },
+            { id: 'sawme', label: 'Saw me' },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
 
-        <Text style={styles.section}>I saw and like</Text>
+        {tab === 'saw' ? (
+          <>
+        <Text style={styles.label}>Gender</Text>
+        <View style={styles.genders}>
+          {genders.map((item) => (
+            <Choice
+              key={item}
+              label={item}
+              tone="sea"
+              selected={gender === item}
+              onPress={() => setGender(item)}
+            />
+          ))}
+        </View>
         <Text style={styles.label}>Wearing</Text>
         <TextInput
           value={wearing}
@@ -67,25 +97,47 @@ export default function NearbyScreen() {
         {sightings.map((sighting) => (
           <SightingCard key={sighting.id} sighting={sighting} />
         ))}
+          </>
+        ) : null}
 
+        {tab === 'sawme' ? (
+          <>
         <Text style={styles.section}>Saw me</Text>
         {sawMe.length === 0 ? <Text style={styles.empty}>None yet.</Text> : null}
-        {sawMe.map((person) => (
-          <Pressable
-            key={person.id}
-            accessibilityRole="button"
-            onPress={() => router.push(`/person/${person.id}` as Href)}
-            style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-          >
-            <Image source={person.photo} style={styles.photo} />
-            <View style={styles.copy}>
-              <Text style={styles.name}>
-                {person.name}, {person.age}
-              </Text>
-              <Text style={styles.meta}>{person.place}</Text>
+        {sawMe.map((person) => {
+          const liked = noticedIds.includes(person.id);
+          const mutual = liked && person.noticedYou;
+          const plan = plans.find((item) => item.reason === 'nearby' && item.person.id === person.id);
+          return (
+            <View key={person.id} style={styles.card}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push(`/person/${person.id}` as Href)}
+                style={({ pressed }) => [styles.personTap, pressed && styles.pressed]}
+              >
+                <Image source={person.photo} style={styles.photo} />
+                <View style={styles.copy}>
+                  <Text style={styles.name}>
+                    {person.name}, {person.age}
+                  </Text>
+                  <Text style={styles.meta}>{person.wearing}</Text>
+                  {mutual ? <Text style={styles.meta}>Match</Text> : null}
+                </View>
+              </Pressable>
+              <Choice label={liked ? 'Liked' : 'Like'} selected={liked} onPress={() => toggleNoticed(person.id)} />
+              {plan?.status === 'suggested' ? (
+                <Choice label="Confirm" selected={false} onPress={() => confirmPlan(person.id)} />
+              ) : null}
+              {plan && plan.status !== 'suggested' ? (
+                <Text style={styles.meta}>
+                  {plan.status === 'set' ? 'Set' : plan.status === 'waiting' ? 'Waiting' : 'Pick a time on About Me.'}
+                </Text>
+              ) : null}
             </View>
-          </Pressable>
-        ))}
+          );
+        })}
+          </>
+        ) : null}
       </ScrollView>
     </Screen>
   );
@@ -105,7 +157,9 @@ function SightingCard({ sighting }: { sighting: Sighting }) {
 
   return (
     <View style={styles.sighting}>
-      <Text style={styles.sightingTitle}>{sighting.wearing}</Text>
+      <Text style={styles.sightingTitle}>
+        {sighting.gender} · {sighting.wearing}
+      </Text>
       <Text style={styles.metaLight}>
         {sighting.distance} · {sighting.direction}
       </Text>
@@ -132,6 +186,11 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     color: colors.foam,
+  },
+  genders: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   label: {
     marginTop: 14,
@@ -176,12 +235,16 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   card: {
-    flexDirection: 'row',
-    gap: 12,
+    gap: 10,
     backgroundColor: colors.card,
     borderRadius: 22,
     padding: 12,
     marginTop: 12,
+  },
+  personTap: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'center',
   },
   photo: {
     width: 72,

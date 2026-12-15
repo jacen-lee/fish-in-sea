@@ -7,6 +7,7 @@ import { buildPlan, parseList, sharedType, sharedWords, type Plan } from '@/logi
 
 export type Sighting = {
   id: string;
+  gender: Gender;
   wearing: string;
   distance: string;
   direction: string;
@@ -16,6 +17,7 @@ export type Sighting = {
 };
 
 export type SightingInput = {
+  gender: Gender;
   wearing: string;
   distance: string;
   direction: string;
@@ -24,6 +26,14 @@ export type SightingInput = {
 export type DeviceContact = {
   id: string;
   name: string;
+};
+
+export type FigureCrush = {
+  id: string;
+  name: string;
+  company: string;
+  photo: string | null;
+  about: string;
 };
 
 export type TypeEntry = {
@@ -39,6 +49,8 @@ export type Me = {
   gender: Gender | null;
   showMe: Gender[];
   photo: string | null;
+  selfieAt: string | null;
+  photos: string[];
   interests: string;
   types: TypeEntry[];
   goodAt: string;
@@ -72,10 +84,14 @@ type SeaValue = {
   askToMeet: (id: string) => void;
   sightings: Sighting[];
   addSighting: (input: SightingInput) => Promise<void>;
+  figures: FigureCrush[];
+  addFigure: (figure: FigureCrush) => void;
+  removeFigure: (id: string) => void;
   confirmPlan: (id: string) => void;
   swapPlan: (id: string) => void;
   plans: Plan[];
   interestScore: (person: Person) => { interests: string[]; type: string[] };
+  crushMatch: (person: Person) => string[];
 };
 
 const SeaContext = createContext<SeaValue | null>(null);
@@ -86,6 +102,8 @@ const emptyMe: Me = {
   gender: null,
   showMe: [],
   photo: null,
+  selfieAt: null,
+  photos: [],
   interests: 'coffee, walking, live music',
   types: [
     { id: 'type-greta', name: 'Greta Lee', adultPerformer: false, company: '' },
@@ -103,6 +121,7 @@ const emptyMe: Me = {
 const exampleSightings: Sighting[] = [
   {
     id: 'saw-coat',
+    gender: 'Woman',
     wearing: 'Camel coat, red scarf',
     distance: 'Across the street',
     direction: 'North',
@@ -112,6 +131,7 @@ const exampleSightings: Sighting[] = [
   },
   {
     id: 'saw-hoops',
+    gender: 'Woman',
     wearing: 'Black coat, silver hoops',
     distance: 'Down the block',
     direction: 'East',
@@ -121,6 +141,7 @@ const exampleSightings: Sighting[] = [
   },
   {
     id: 'saw-jacket',
+    gender: 'Man',
     wearing: 'Navy jacket, white sneakers',
     distance: 'A few steps away',
     direction: 'West',
@@ -130,6 +151,7 @@ const exampleSightings: Sighting[] = [
   },
   {
     id: 'saw-olive',
+    gender: 'Man',
     wearing: 'Olive jacket',
     distance: 'Across the pier',
     direction: 'South',
@@ -152,7 +174,7 @@ const practiceContacts: DeviceContact[] = [
 
 export function SeaProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me>(emptyMe);
-  const [crushIds, setCrushIds] = useState<string[]>(['mina', 'sasha', 'hana', 'nia', 'leo', 'river', 'contact-mina']);
+  const [crushIds, setCrushIds] = useState<string[]>(['mina', 'sasha', 'hana', 'nia', 'leo', 'contact-mina']);
   const [noticedIds, setNoticedIds] = useState<string[]>(['noor']);
   const [askedIds, setAskedIds] = useState<string[]>(['jonah']);
   const [confirmedIds, setConfirmedIds] = useState<string[]>(['mina']);
@@ -163,6 +185,7 @@ export function SeaProvider({ children }: { children: ReactNode }) {
   const [facebook, setFacebook] = useState(true);
   const [instagram, setInstagram] = useState(true);
   const [sightings, setSightings] = useState<Sighting[]>(exampleSightings);
+  const [figures, setFigures] = useState<FigureCrush[]>([]);
 
   const myInterests = parseList(me.interests);
 
@@ -174,6 +197,23 @@ export function SeaProvider({ children }: { children: ReactNode }) {
         person.type,
       ),
     };
+  }
+
+  function crushMatch(person: Person) {
+    const selected = profiles.filter((item) => crushIds.includes(item.id));
+    const figureNames = [
+      ...me.types.map((entry) => entry.name),
+      ...figures.map((figure) => figure.name),
+      ...selected.flatMap((item) => item.type),
+    ];
+    const sharedFigures = sharedType(figureNames.join(', '), person.type).filter(
+      (name) => !/^a /i.test(name),
+    );
+    const sharedPeople = (person.crushOn ?? [])
+      .filter((id) => crushIds.includes(id) && id !== person.id)
+      .map((id) => profiles.find((item) => item.id === id)?.name)
+      .filter((name): name is string => Boolean(name));
+    return [...new Set([...sharedFigures, ...sharedPeople])];
   }
 
   function networkOn(person: Person) {
@@ -280,6 +320,7 @@ export function SeaProvider({ children }: { children: ReactNode }) {
       const spot = await readSpot();
       const sighting: Sighting = {
         id: `${Date.now()}`,
+        gender: input.gender,
         wearing: input.wearing.trim(),
         distance: input.distance.trim(),
         direction: input.direction.trim(),
@@ -288,6 +329,32 @@ export function SeaProvider({ children }: { children: ReactNode }) {
         longitude: spot?.longitude ?? null,
       };
       setSightings((current) => [sighting, ...current]);
+    },
+    figures,
+    addFigure: (figure) => {
+      setFigures((current) => [figure, ...current]);
+      setMe((current) => {
+        const already = current.types.some(
+          (entry) => entry.name.toLowerCase() === figure.name.toLowerCase(),
+        );
+        if (already) {
+          return current;
+        }
+        return {
+          ...current,
+          types: [
+            ...current.types,
+            { id: figure.id, name: figure.name, adultPerformer: false, company: figure.company },
+          ],
+        };
+      });
+    },
+    removeFigure: (id) => {
+      setFigures((current) => current.filter((figure) => figure.id !== id));
+      setMe((current) => ({
+        ...current,
+        types: current.types.filter((entry) => entry.id !== id),
+      }));
     },
     confirmPlan: (id) =>
       setConfirmedIds((current) => (current.includes(id) ? current : [...current, id])),
@@ -301,6 +368,7 @@ export function SeaProvider({ children }: { children: ReactNode }) {
     },
     plans,
     interestScore,
+    crushMatch,
   };
 
   return <SeaContext.Provider value={value}>{children}</SeaContext.Provider>;

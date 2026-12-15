@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '@/components/Screen';
+import { Subtabs } from '@/components/Subtabs';
 import { useSea } from '@/state/sea';
 import { colors } from '@/theme';
 import type { Plan } from '@/logic/match';
@@ -19,12 +21,21 @@ const statusLabel = {
 
 export default function PlansScreen() {
   const { plans, confirmPlan, swapPlan } = useSea();
-  const meetups = plans.filter((plan) => plan.reason !== 'nearby');
+  const [tab, setTab] = useState<'open' | 'set'>('open');
+  const meetups = plans.filter((plan) => plan.reason !== 'nearby' && (tab === 'set' ? plan.status === 'set' : plan.status !== 'set'));
 
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.page}>
         <Text style={styles.title}>Dates</Text>
+        <Subtabs
+          tabs={[
+            { id: 'open', label: 'Open' },
+            { id: 'set', label: 'Set' },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
         {meetups.length === 0 ? (
           <Text style={styles.empty}>None yet.</Text>
         ) : (
