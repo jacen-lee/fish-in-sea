@@ -209,9 +209,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   photo: {
-    width: 72,
-    height: 72,
-    borderRadius: 16,
+    width: 84,
+    height: 84,
+    borderRadius: 18,
   },
   copy: {
     flex: 1,

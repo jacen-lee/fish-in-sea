@@ -215,8 +215,8 @@ const styles = StyleSheet.create({
     color: colors.foam,
   },
   profile: {
-    width: 140,
-    height: 140,
+    width: '100%',
+    height: 420,
     borderRadius: 28,
     marginTop: 16,
   },
@@ -241,9 +241,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   extra: {
-    width: 84,
-    height: 84,
-    borderRadius: 16,
+    width: 108,
+    height: 144,
+    borderRadius: 18,
   },
   note: {
     marginTop: 8,

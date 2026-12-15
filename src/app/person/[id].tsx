@@ -56,13 +56,12 @@ export default function PersonScreen() {
 }
 
 function Shared({ person }: { person: NonNullable<ReturnType<typeof profiles.find>> }) {
-  const { interestScore } = useSea();
-  const match = interestScore(person);
-  const shared = [...match.interests, ...match.type];
+  const { crushMatch } = useSea();
+  const shared = crushMatch(person);
   if (shared.length === 0) {
     return null;
   }
-  return <Text style={styles.shared}>{shared.join(', ')}</Text>;
+  return <Text style={styles.shared}>Looks like {shared.join(', ')}</Text>;
 }
 
 function Fact({ label, value }: { label: string; value: string }) {
@@ -82,8 +81,8 @@ const styles = StyleSheet.create({
   },
   photo: {
     width: '100%',
-    height: 320,
-    borderRadius: 24,
+    height: 420,
+    borderRadius: 28,
   },
   when: {
     marginTop: 10,
@@ -106,20 +105,24 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   fact: {
-    marginTop: 14,
+    marginTop: 10,
+    backgroundColor: colors.card,
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
   label: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.8,
     textTransform: 'uppercase',
-    color: colors.mist,
+    color: colors.muted,
   },
   value: {
     marginTop: 4,
     fontSize: 17,
     lineHeight: 23,
-    color: colors.foam,
+    color: colors.ink,
   },
   empty: {
     marginTop: 12,

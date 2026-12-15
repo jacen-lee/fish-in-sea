@@ -214,14 +214,11 @@ export function SeaProvider({ children }: { children: ReactNode }) {
       ...figures.map((figure) => figure.name),
       ...selected.flatMap((item) => item.type),
     ];
-    const sharedFigures = sharedType(figureNames.join(', '), person.type).filter(
-      (name) => !/^a /i.test(name),
-    );
-    const sharedPeople = (person.crushOn ?? [])
-      .filter((id) => crushIds.includes(id) && id !== person.id)
-      .map((id) => profiles.find((item) => item.id === id)?.name)
-      .filter((name): name is string => Boolean(name));
-    return [...new Set([...sharedFigures, ...sharedPeople])];
+    return [
+      ...new Set(
+        sharedType(figureNames.join(', '), person.type).filter((name) => !/^a /i.test(name)),
+      ),
+    ];
   }
 
   function networkOn(person: Person) {

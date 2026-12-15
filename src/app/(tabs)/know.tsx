@@ -466,9 +466,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 72,
+    height: 72,
+    borderRadius: 18,
   },
   letter: {
     width: 52,

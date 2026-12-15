@@ -15,8 +15,8 @@ export default function TabLayout() {
         tabBarIcon: () => null,
         tabBarIconStyle: { display: 'none', width: 0, height: 0 },
         tabBarLabelStyle: {
-          fontSize: 12,
-          fontWeight: '600',
+          fontSize: 13,
+          fontWeight: '700',
         },
       }}
     >

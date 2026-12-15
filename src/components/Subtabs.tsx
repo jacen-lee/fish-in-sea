@@ -37,13 +37,13 @@ export function Subtabs<T extends string>({
 const styles = StyleSheet.create({
   row: {
     gap: 8,
-    paddingVertical: 14,
+    paddingVertical: 12,
   },
   tab: {
     borderRadius: 999,
     borderWidth: 1.5,
     borderColor: colors.mist,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 8,
   },
   tabOn: {
@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
   },
   label: {
     color: colors.foam,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
   },
   labelOn: {
