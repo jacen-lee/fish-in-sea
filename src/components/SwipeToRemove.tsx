@@ -1,58 +1,67 @@
-import { useState, type ReactNode } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors } from '@/theme';
+import { type ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { PressableScale } from '@/components/Motion';
+import { select, warn } from '@/logic/haptics';
+import { colors, radius } from '@/theme';
 
 const reveal = 112;
-
-function createSwipe(translate: Animated.Value) {
-  let open = false;
-
-  function snap(next: boolean) {
-    open = next;
-    Animated.spring(translate, {
-      toValue: next ? -reveal : 0,
-      useNativeDriver: true,
-      bounciness: 0,
-      speed: 20,
-    }).start();
-  }
-
-  return PanResponder.create({
-    onMoveShouldSetPanResponder: (_, gesture) =>
-      Math.abs(gesture.dx) > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.2,
-    onPanResponderMove: (_, gesture) => {
-      const base = open ? -reveal : 0;
-      translate.setValue(Math.min(0, Math.max(-reveal, base + gesture.dx)));
-    },
-    onPanResponderRelease: (_, gesture) => {
-      const base = open ? -reveal : 0;
-      snap(base + gesture.dx < -reveal / 2);
-    },
-    onPanResponderTerminate: () => snap(open),
-    onPanResponderTerminationRequest: () => !open,
-  });
-}
+const spring = { damping: 24, stiffness: 320, mass: 0.7 };
 
 export function SwipeToRemove({ children, onRemove }: { children: ReactNode; onRemove: () => void }) {
-  const [translate] = useState(() => new Animated.Value(0));
-  const [pan] = useState(() => createSwipe(translate));
+  const translate = useSharedValue(0);
+  const start = useSharedValue(0);
 
-  const revealOpacity = translate.interpolate({
-    inputRange: [-reveal, -40, 0],
-    outputRange: [1, 0, 0],
-    extrapolate: 'clamp',
-  });
+  const pan = Gesture.Pan()
+    .activeOffsetX([-14, 14])
+    .failOffsetY([-12, 12])
+    .onStart(() => {
+      start.set(translate.get());
+    })
+    .onUpdate((event) => {
+      translate.set(Math.min(0, Math.max(-reveal, start.get() + event.translationX)));
+    })
+    .onEnd((event) => {
+      const wasOpen = start.get() < -reveal / 2;
+      const open = start.get() + event.translationX < -reveal / 2;
+      translate.set(withSpring(open ? -reveal : 0, spring));
+      if (open !== wasOpen) {
+        scheduleOnRN(select);
+      }
+    });
+
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: translate.get() }] }));
+  const actionStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(translate.get(), [-reveal, -40, 0], [1, 0, 0], Extrapolation.CLAMP),
+  }));
 
   return (
     <View style={styles.clip}>
-      <Animated.View style={[styles.action, { opacity: revealOpacity }]} pointerEvents="box-none">
-        <Pressable accessibilityRole="button" accessibilityLabel="Remove" onPress={onRemove} style={styles.pill}>
+      <Animated.View style={[styles.action, actionStyle]} pointerEvents="box-none">
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel="Remove"
+          haptic={false}
+          onPress={() => {
+            warn();
+            onRemove();
+          }}
+          style={styles.pill}
+        >
           <Text style={styles.actionLabel}>Remove</Text>
-        </Pressable>
+        </PressableScale>
       </Animated.View>
-      <Animated.View style={{ transform: [{ translateX: translate }] }} {...pan.panHandlers}>
-        {children}
-      </Animated.View>
+      <GestureDetector gesture={pan}>
+        <Animated.View style={slide}>{children}</Animated.View>
+      </GestureDetector>
     </View>
   );
 }
@@ -72,7 +81,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pill: {
-    borderRadius: 999,
+    borderRadius: radius.pill,
     paddingHorizontal: 16,
     paddingVertical: 10,
     backgroundColor: colors.coral,

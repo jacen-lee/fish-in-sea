@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
   Image,
@@ -13,7 +14,10 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { BrandMark } from '@/components/BrandMark';
+import { AlertsBell } from '@/components/AlertsBell';
 import { Glass } from '@/components/Glass';
+import { Reveal } from '@/components/Motion';
+import { CardSkeletons, EmptyState } from '@/components/States';
 import { RealLifeCrushes } from '@/components/RealLifeCrushes';
 import { SwipeToRemove } from '@/components/SwipeToRemove';
 import { Screen } from '@/components/Screen';
@@ -34,7 +38,6 @@ export default function PeopleIKnowScreen() {
     contactsNote,
     meta,
     x,
-    connectContacts,
     account,
     people,
     figures,
@@ -42,7 +45,10 @@ export default function PeopleIKnowScreen() {
     removeFigure,
   } = useSea();
   const networks = useNetworks();
-  const [tab, setTab] = useState<'private' | 'public' | 'real'>('private');
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<'private' | 'public' | 'real'>(
+    params.tab === 'public' || params.tab === 'real' ? params.tab : 'private',
+  );
   const [realLife, setRealLife] = useState<'saw' | 'sawme'>('saw');
   const [pendingCrush, setPendingCrush] = useState<string[]>([]);
   const [searching, setSearching] = useState(false);
@@ -95,7 +101,7 @@ export default function PeopleIKnowScreen() {
   }
 
   return (
-    <Screen>
+    <Screen corner={<AlertsBell />}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.titleBar}>
         <Text style={styles.title}>Crush</Text>
@@ -134,7 +140,7 @@ export default function PeopleIKnowScreen() {
               label="Contacts"
               selected={false}
               tone="sea"
-              onPress={() => void connectContacts()}
+              onPress={() => void networks.pressContacts()}
             />
           )}
           {meta ? null : (
@@ -159,9 +165,12 @@ export default function PeopleIKnowScreen() {
         {contactsNote ? <Text style={styles.note}>{contactsNote}</Text> : null}
         {networks.note ? <Text style={styles.note}>{networks.note}</Text> : null}
         <Text style={styles.section}>Crushed</Text>
-        {crushedPrivate.length === 0 ? <Text style={styles.note}>None yet.</Text> : null}
-        {crushedPrivate.map((item) => (
-          <SwipeToRemove key={item.id} onRemove={() => toggleCrush(item.id)}>
+        {crushedPrivate.length === 0 ? (
+          <EmptyState icon="heart" title="No private crushes yet" body="Choose someone you know below and confirm." />
+        ) : null}
+        {crushedPrivate.map((item, index) => (
+          <Reveal key={item.id} index={index}>
+          <SwipeToRemove onRemove={() => toggleCrush(item.id)}>
             {item.person ? (
               <CrushRow person={item.person} source={item.source} marked onPress={() => undefined} />
             ) : (
@@ -174,6 +183,7 @@ export default function PeopleIKnowScreen() {
               />
             )}
           </SwipeToRemove>
+          </Reveal>
         ))}
         {openPrivate.length > 0 ? (
           <View style={styles.sectionRow}>
@@ -234,7 +244,9 @@ export default function PeopleIKnowScreen() {
           <>
         <FigureForm onAdd={addFigure} />
         <Text style={styles.section}>Crushed</Text>
-        {figures.length === 0 ? <Text style={styles.note}>None yet.</Text> : null}
+        {figures.length === 0 ? (
+          <EmptyState icon="heart" title="No public crushes yet" body="Find an actor, singer, or athlete you like." />
+        ) : null}
         {figures.map((figure) => (
           <FigureRow key={figure.id} figure={figure} onRemove={() => removeFigure(figure.id)} />
         ))}
@@ -269,6 +281,7 @@ function FigureForm({ onAdd }: { onAdd: (figure: FigureCrush) => void }) {
   const [picked, setPicked] = useState<FoundPerson | null>(null);
   const [searched, setSearched] = useState(false);
   const [finding, setFinding] = useState(false);
+  const [offline, setOffline] = useState(false);
 
   async function find() {
     if (name.trim().length === 0 || finding) {
@@ -276,12 +289,14 @@ function FigureForm({ onAdd }: { onAdd: (figure: FigureCrush) => void }) {
     }
     setFinding(true);
     setPicked(null);
+    setOffline(false);
     try {
       const next = await findPeople(name, company);
       setMatches(next);
       setSearched(true);
     } catch {
       setMatches([]);
+      setOffline(true);
       setSearched(true);
     } finally {
       setFinding(false);
@@ -305,14 +320,14 @@ function FigureForm({ onAdd }: { onAdd: (figure: FigureCrush) => void }) {
   }
 
   function add() {
-    if (!picked || !photo) {
+    if (!picked) {
       return;
     }
     onAdd({
       id: `${Date.now()}`,
       name: picked.name,
       company: company.trim(),
-      photo,
+      photo: photo ?? picked.photo,
       about: picked.about,
     });
     setName('');
@@ -323,7 +338,7 @@ function FigureForm({ onAdd }: { onAdd: (figure: FigureCrush) => void }) {
     setSearched(false);
   }
 
-  const ready = picked !== null && photo !== null;
+  const ready = picked !== null;
 
   return (
     <View>
@@ -362,7 +377,11 @@ function FigureForm({ onAdd }: { onAdd: (figure: FigureCrush) => void }) {
         </Pressable>
       </View>
       {photo ? <Image source={{ uri: photo }} style={styles.preview} /> : null}
-      {searched && matches.length === 0 ? <Text style={styles.note}>No one found.</Text> : null}
+      {finding ? <CardSkeletons count={2} /> : null}
+      {searched && !finding && offline ? (
+        <Text style={styles.note}>Could not search. Check your connection and try again.</Text>
+      ) : null}
+      {searched && !finding && !offline && matches.length === 0 ? <Text style={styles.note}>No one found.</Text> : null}
       {matches.map((person) => {
         const on = picked?.name === person.name && picked.about === person.about;
         return (

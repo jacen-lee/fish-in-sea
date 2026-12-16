@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Image, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, PanResponder, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, type Href } from 'expo-router';
+import { AlertsBell } from '@/components/AlertsBell';
 import { Glass } from '@/components/Glass';
+import { PressableScale, Reveal } from '@/components/Motion';
+import { CardSkeletons, EmptyState } from '@/components/States';
+import { select } from '@/logic/haptics';
 import { Screen } from '@/components/Screen';
 import { formatDistance, milesBetween } from '@/logic/meet';
 import { useSea } from '@/state/sea';
@@ -12,6 +16,7 @@ const radiusMax = 50;
 
 export default function HomeScreen() {
   const { me, updateMe, people, crushIds, crushMatch, account } = useSea();
+  const [loading, setLoading] = useState(true);
   const here = { latitude: me.latitude, longitude: me.longitude };
   const shown = people
     .filter((person) => {
@@ -21,51 +26,72 @@ export default function HomeScreen() {
     .filter((person) => crushMatch(person).length > 0)
     .filter((person) => milesBetween(here, person) <= me.radiusMiles)
     .sort((a, b) => milesBetween(here, a) - milesBetween(here, b));
+  const off = account.paused || !account.discoverable || !account.shareLocation;
+  const miles = me.radiusMiles === 1 ? '1 mile' : `${me.radiusMiles} miles`;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setLoading(false), 650);
+    return () => clearTimeout(timer);
+  }, []);
 
   return (
-    <Screen>
+    <Screen corner={<AlertsBell />}>
       <ScrollView contentContainerStyle={styles.page} contentInsetAdjustmentBehavior="never">
         <Text style={styles.title}>Spark</Text>
         <Text style={styles.lead}>People who could be your crush</Text>
-        <Text style={styles.radiusLabel}>
-          Within {me.radiusMiles === 1 ? '1 mile' : `${me.radiusMiles} miles`}
-        </Text>
-        <RadiusSlide miles={me.radiusMiles} onChange={(radiusMiles) => updateMe({ radiusMiles })} />
-        {account.paused || !account.discoverable || !account.shareLocation ? (
-          <Text style={styles.empty}>
-            {account.paused
-              ? 'Your account is paused.'
-              : !account.discoverable
-                ? 'Spark is off in Account.'
-                : 'Location is off in Account.'}
-          </Text>
+        <Text style={styles.radiusLabel}>Within {miles}</Text>
+        <RadiusSlide
+          miles={me.radiusMiles}
+          onChange={(radiusMiles) => {
+            if (radiusMiles !== me.radiusMiles) {
+              select();
+              updateMe({ radiusMiles });
+            }
+          }}
+        />
+        {loading && !off ? (
+          <CardSkeletons />
+        ) : off ? (
+          <EmptyState
+            icon="lock"
+            title={account.paused ? 'Your account is paused' : !account.discoverable ? 'Spark is off' : 'Location is off'}
+            body="Turn it back on in Account to see people nearby."
+            action="Open Account"
+            onAction={() => router.push('/(tabs)/you')}
+          />
         ) : shown.length === 0 ? (
-          <Text style={styles.empty}>
-            {me.showMe.length === 0
-              ? 'Pick Women or Men on My Profile.'
-              : `No one within ${me.radiusMiles === 1 ? '1 mile' : `${me.radiusMiles} miles`}.`}
-          </Text>
-        ) : null}
-        {account.paused || !account.discoverable || !account.shareLocation
-          ? null
-          : shown.map((person) => (
-          <Pressable
-            key={person.id}
-            accessibilityRole="button"
-            onPress={() => router.push(`/person/${person.id}` as Href)}
-            style={({ pressed }) => [pressed && styles.pressed]}
-          >
-            <Glass style={styles.card}>
-            <Image source={person.photo} style={styles.photo} />
-            <View style={styles.copy}>
-              <Text style={styles.name}>
-                {person.name}, {person.age}
-              </Text>
-              <Text style={styles.place}>{formatDistance(milesBetween(here, person))}</Text>
-            </View>
-            </Glass>
-          </Pressable>
-        ))}
+          me.showMe.length === 0 ? (
+            <EmptyState
+              icon="user"
+              title="Choose who to meet"
+              body="Pick Women or Men on My Profile to start."
+              action="Open My Profile"
+              onAction={() => router.push('/(tabs)/you')}
+            />
+          ) : (
+            <EmptyState icon="pin" title={`No one within ${miles}`} body="Slide the distance wider to see more people." />
+          )
+        ) : (
+          shown.map((person, index) => (
+            <Reveal key={person.id} index={index}>
+              <PressableScale
+                accessibilityRole="button"
+                scaleTo={0.98}
+                onPress={() => router.push(`/person/${person.id}` as Href)}
+              >
+                <Glass style={styles.card}>
+                  <Image source={person.photo} style={styles.photo} />
+                  <View style={styles.copy}>
+                    <Text style={styles.name}>
+                      {person.name}, {person.age}
+                    </Text>
+                    <Text style={styles.place}>{formatDistance(milesBetween(here, person))}</Text>
+                  </View>
+                </Glass>
+              </PressableScale>
+            </Reveal>
+          ))
+        )}
       </ScrollView>
     </Screen>
   );
@@ -217,18 +243,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.mist,
   },
-  empty: {
-    fontSize: 16,
-    lineHeight: 23,
-    color: colors.foam,
-  },
   card: {
     borderRadius: 24,
     marginBottom: 16,
     overflow: 'hidden',
-  },
-  pressed: {
-    opacity: 0.92,
   },
   photo: {
     width: '100%',

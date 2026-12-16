@@ -3,6 +3,7 @@ import { Image, PanResponder, StyleSheet, Text, View } from 'react-native';
 import * as Location from 'expo-location';
 
 const tileSize = 256;
+const tileUrl = process.env.EXPO_PUBLIC_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const zoom = 15;
 const world = tileSize * 2 ** zoom;
 const harbor = { latitude: 37.8084, longitude: -122.4102 };
@@ -89,12 +90,12 @@ export function PinMap({
         <Image
           key={`${tile.x}:${tile.y}`}
           pointerEvents="none"
-          source={{ uri: `https://basemaps.cartocdn.com/rastertiles/voyager/${zoom}/${wrap(tile.x)}/${tile.y}.png` }}
+          source={{ uri: tileUrl.replace('{z}', String(zoom)).replace('{x}', String(wrap(tile.x))).replace('{y}', String(tile.y)) }}
           style={[styles.tile, { left: tile.left, top: tile.top }]}
         />
       ))}
       <View pointerEvents="none" style={styles.credit}>
-        <Text style={styles.creditLabel}>© OpenStreetMap contributors © CARTO</Text>
+        <Text style={styles.creditLabel}>© OpenStreetMap contributors</Text>
       </View>
       {marker ? (
         <View pointerEvents="none" style={[styles.pin, { left: marker.left, top: marker.top }]}>

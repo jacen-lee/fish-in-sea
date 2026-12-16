@@ -1,7 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Glass } from '@/components/Glass';
+import { PressableScale, Reveal } from '@/components/Motion';
+import { SafetyMenu } from '@/components/SafetyMenu';
+import { personPrompts } from '@/data/prompts';
 import { Screen } from '@/components/Screen';
 import { BackBar, BackHeader, Choice } from '@/components/ui';
 import { profiles, selfieAt } from '@/data/profiles';
@@ -13,7 +16,7 @@ import { colors } from '@/theme';
 export default function PersonScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
-  const { crushIds, toggleCrush, me } = useSea();
+  const { crushIds, toggleCrush, me, plans } = useSea();
   const person = profiles.find((item) => item.id === id);
 
   if (!person) {
@@ -29,10 +32,12 @@ export default function PersonScreen() {
   }
 
   const matched = crushIds.includes(person.id);
+  const inDate = plans.some((plan) => plan.person.id === person.id && plan.reason !== 'alike');
+  const prompts = personPrompts[person.id] ?? [];
 
   return (
     <Screen edges={['top', 'bottom']}>
-      <BackBar />
+      <BackBar right={<SafetyMenu person={person} canUnmatch={inDate || matched} />} />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.page} contentInsetAdjustmentBehavior="never">
         <BackHeader title={person.name} />
         <Image source={person.photo} style={styles.photo} />
@@ -72,6 +77,13 @@ export default function PersonScreen() {
             </Panel>
           </View>
         </View>
+        {prompts.map((prompt, index) => (
+          <Reveal key={prompt.id} index={index}>
+            <Panel title={prompt.question}>
+              <Text style={styles.promptAnswer}>{prompt.answer}</Text>
+            </Panel>
+          </Reveal>
+        ))}
         <Panel title="Hobby">
           <Line value={person.hobby} />
         </Panel>
@@ -81,6 +93,15 @@ export default function PersonScreen() {
       </ScrollView>
       <View style={styles.dock}>
         {!matched && selfieAt[person.id] ? <MatchCountdown start={selfieAt[person.id]} /> : null}
+        {inDate ? (
+          <PressableScale
+            accessibilityRole="button"
+            onPress={() => router.push(`/chat/${person.id}` as Href)}
+            style={styles.message}
+          >
+            <Text style={styles.messageLabel}>Message {person.name.split(' ')[0]}</Text>
+          </PressableScale>
+        ) : null}
         <Choice
           fill
           label={matched ? 'Remove match' : 'Match'}
@@ -242,6 +263,26 @@ const styles = StyleSheet.create({
     fontSize: 17,
     lineHeight: 23,
     color: colors.ink,
+  },
+  promptAnswer: {
+    marginTop: 8,
+    fontSize: 19,
+    lineHeight: 26,
+    fontWeight: '600',
+    color: colors.ink,
+  },
+  message: {
+    minHeight: 48,
+    marginBottom: 8,
+    borderRadius: 24,
+    backgroundColor: colors.coral,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  messageLabel: {
+    color: colors.foam,
+    fontSize: 16,
+    fontWeight: '700',
   },
   empty: {
     marginTop: 12,

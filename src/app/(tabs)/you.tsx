@@ -10,20 +10,24 @@ import {
   Text,
   TextInput,
   View,
-  type ImageSourcePropType,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { BrandMark, type BrandName } from '@/components/BrandMark';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Glass } from '@/components/Glass';
+import { Icon } from '@/components/Icon';
+import { PressableScale } from '@/components/Motion';
 import { Screen } from '@/components/Screen';
 import { Subtabs } from '@/components/Subtabs';
 import { Choice } from '@/components/ui';
 import { genderPlural, genders, type Gender } from '@/data/profiles';
+import { promptQuestions, type Prompt } from '@/data/prompts';
 import { formatWhen } from '@/logic/time';
 import { useNetworks } from '@/logic/useNetworks';
 import { formatWindow, meetDays, toMinutes, type DateWindow, type MeetDay } from '@/logic/meet';
 import { useSea } from '@/state/sea';
 import { colors } from '@/theme';
+import { photoSource } from '@/logic/photo';
 
 const datingGoals = ['A relationship', 'Something casual', 'New friends', 'Not sure yet'];
 
@@ -40,6 +44,7 @@ type AboutDraft = {
   jobTitle: string;
   hobby: string;
   datingGoal: string;
+  prompts: Prompt[];
   windows: DateWindow[];
 };
 
@@ -55,10 +60,11 @@ export default function YouScreen() {
     contactsNote,
     meta,
     x,
-    connectContacts,
     loginMethod,
     account,
     updateAccount,
+    toggleShowMe,
+    social,
   } = useSea();
   const networks = useNetworks();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -67,7 +73,10 @@ export default function YouScreen() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordNote, setPasswordNote] = useState<string | null>(null);
-  const [tab, setTab] = useState<'photos' | 'about' | 'account'>('photos');
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<'photos' | 'about' | 'account'>(
+    params.tab === 'about' || params.tab === 'account' ? params.tab : 'photos',
+  );
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<AboutDraft | null>(null);
   const [adding, setAdding] = useState(false);
@@ -133,6 +142,16 @@ export default function YouScreen() {
     }
   }
 
+  function movePhoto(index: number, delta: number) {
+    const list = [...(me.photos ?? [])];
+    const to = index + delta;
+    if (to < 0 || to >= list.length) {
+      return;
+    }
+    [list[index], list[to]] = [list[to], list[index]];
+    updateMe({ photos: list });
+  }
+
   async function addPhoto() {
     if (adding) {
       return;
@@ -174,6 +193,7 @@ export default function YouScreen() {
       jobTitle: me.jobTitle,
       hobby: me.hobby,
       datingGoal: me.datingGoal,
+      prompts: (me.prompts ?? []).map((prompt) => ({ ...prompt })),
       windows: dateWindows.map((window) => ({ ...window })),
     });
     setEditing(true);
@@ -198,6 +218,7 @@ export default function YouScreen() {
       jobTitle: draft.jobTitle,
       hobby: draft.hobby,
       datingGoal: draft.datingGoal,
+      prompts: draft.prompts.filter((prompt) => prompt.answer.trim().length > 0),
     });
     replaceDateWindows(draft.windows);
     setEditing(false);
@@ -264,9 +285,39 @@ export default function YouScreen() {
           </Glass>
           <Panel title="Other Photos">
             <Text style={styles.panelHint}>Add a short description for each photo.</Text>
-            {(me.photos ?? []).map((photo) => (
+            {(me.photos ?? []).map((photo, index, all) => (
               <View key={photo.id} style={styles.photoCard}>
                 <Image source={photoSource(photo.source)} style={styles.photoImage} />
+                <View style={styles.photoTools}>
+                  <PressableScale
+                    accessibilityRole="button"
+                    accessibilityLabel="Move photo earlier"
+                    accessibilityState={{ disabled: index === 0 }}
+                    disabled={index === 0}
+                    onPress={() => movePhoto(index, -1)}
+                    style={[styles.photoTool, index === 0 && styles.photoToolOff]}
+                  >
+                    <Icon name="up" size={18} color={colors.ink} />
+                  </PressableScale>
+                  <PressableScale
+                    accessibilityRole="button"
+                    accessibilityLabel="Move photo later"
+                    accessibilityState={{ disabled: index === all.length - 1 }}
+                    disabled={index === all.length - 1}
+                    onPress={() => movePhoto(index, 1)}
+                    style={[styles.photoTool, index === all.length - 1 && styles.photoToolOff]}
+                  >
+                    <Icon name="down" size={18} color={colors.ink} />
+                  </PressableScale>
+                  <PressableScale
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove photo"
+                    onPress={() => updateMe({ photos: all.filter((item) => item.id !== photo.id) })}
+                    style={styles.photoTool}
+                  >
+                    <Icon name="close" size={18} color={colors.coral} />
+                  </PressableScale>
+                </View>
                 <TextInput
                   value={photo.caption}
                   onChangeText={(caption) =>
@@ -478,6 +529,81 @@ export default function YouScreen() {
                 <ReadLine value={me.datingGoal} />
               )}
             </Panel>
+            <Panel title="Prompts">
+              {about ? (
+                <>
+                  {about.prompts.map((prompt, index) => (
+                    <View key={prompt.id} style={styles.promptBlock}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Change prompt"
+                        onPress={() => {
+                          const next = promptQuestions[(promptQuestions.indexOf(prompt.question) + 1) % promptQuestions.length];
+                          patchDraft({
+                            prompts: about.prompts.map((item, at) =>
+                              at === index ? { ...item, question: next } : item,
+                            ),
+                          });
+                        }}
+                      >
+                        <Text style={styles.promptQuestion}>{prompt.question}</Text>
+                        <Text style={styles.promptSwap}>Tap to change the question</Text>
+                      </Pressable>
+                      <TextInput
+                        value={prompt.answer}
+                        onChangeText={(answer) =>
+                          patchDraft({
+                            prompts: about.prompts.map((item, at) =>
+                              at === index ? { ...item, answer: answer.slice(0, 140) } : item,
+                            ),
+                          })
+                        }
+                        placeholder="Your answer"
+                        placeholderTextColor="#8AA0A4"
+                        maxLength={140}
+                        multiline
+                        style={styles.caption}
+                      />
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => patchDraft({ prompts: about.prompts.filter((_, at) => at !== index) })}
+                      >
+                        <Text style={styles.promptRemove}>Remove</Text>
+                      </Pressable>
+                    </View>
+                  ))}
+                  {about.prompts.length < 3 ? (
+                    <Choice
+                      label="Add a prompt"
+                      selected={false}
+                      onPress={() =>
+                        patchDraft({
+                          prompts: [
+                            ...about.prompts,
+                            {
+                              id: `${Date.now()}`,
+                              question:
+                                promptQuestions.find((question) => !about.prompts.some((item) => item.question === question)) ??
+                                promptQuestions[0],
+                              answer: '',
+                            },
+                          ],
+                        })
+                      }
+                    />
+                  ) : null}
+                </>
+              ) : (me.prompts ?? []).length === 0 ? (
+                <ReadLine value="Tap Edit to add a prompt." />
+              ) : (
+                (me.prompts ?? []).map((prompt) => (
+                  <View key={prompt.id} style={styles.promptBlock}>
+                    <Text style={styles.promptQuestion}>{prompt.question}</Text>
+                    <Text style={styles.promptAnswer}>{prompt.answer}</Text>
+                  </View>
+                ))
+              )}
+            </Panel>
             <MeetTimes
               editing={about !== null}
               windows={about ? about.windows : dateWindows}
@@ -579,6 +705,37 @@ export default function YouScreen() {
               )}
               {passwordNote ? <Text style={styles.panelHint}>{passwordNote}</Text> : null}
             </Panel>
+            <Panel title="Discovery">
+              <Stepper
+                label="Maximum distance"
+                value={`${me.radiusMiles} ${me.radiusMiles === 1 ? 'mile' : 'miles'}`}
+                onMinus={() => updateMe({ radiusMiles: Math.max(1, me.radiusMiles - (me.radiusMiles > 10 ? 5 : 1)) })}
+                onPlus={() => updateMe({ radiusMiles: Math.min(50, me.radiusMiles + (me.radiusMiles >= 10 ? 5 : 1)) })}
+              />
+              <Stepper
+                label="Youngest"
+                value={me.meetAgeMin}
+                onMinus={() => updateMe({ meetAgeMin: String(Math.max(18, Number(me.meetAgeMin) - 1)) })}
+                onPlus={() => updateMe({ meetAgeMin: String(Math.min(Number(me.meetAgeMax), Number(me.meetAgeMin) + 1)) })}
+              />
+              <Stepper
+                label="Oldest"
+                value={me.meetAgeMax}
+                onMinus={() => updateMe({ meetAgeMax: String(Math.max(Number(me.meetAgeMin), Number(me.meetAgeMax) - 1)) })}
+                onPlus={() => updateMe({ meetAgeMax: String(Math.min(99, Number(me.meetAgeMax) + 1)) })}
+              />
+              <Text style={styles.lineLabel}>Show me</Text>
+              <View style={styles.pills}>
+                {genders.map((gender) => (
+                  <Choice
+                    key={gender}
+                    label={genderPlural[gender]}
+                    selected={me.showMe.includes(gender)}
+                    onPress={() => toggleShowMe(gender)}
+                  />
+                ))}
+              </View>
+            </Panel>
             <Panel title="Notifications">
               <SettingSwitch
                 label="New matches"
@@ -621,11 +778,27 @@ export default function YouScreen() {
             </Panel>
             <Panel title="Connected">
               <Text style={styles.panelHint}>Meta and X do not ask for a password.</Text>
-              <ConnectRow mark="contacts" label="Contacts" on={contactsOn} onPress={() => void connectContacts()} />
+              <ConnectRow mark="contacts" label="Contacts" on={contactsOn} onPress={() => void networks.pressContacts()} />
               {contactsNote ? <Text style={styles.panelHint}>{contactsNote}</Text> : null}
+              {networks.contactsDenied ? (
+                <Pressable accessibilityRole="button" onPress={networks.openSettings}>
+                  <Text style={styles.settingsLink}>Open Settings</Text>
+                </Pressable>
+              ) : null}
               <ConnectRow mark="meta" label="Meta" on={meta} onPress={() => void networks.press('meta')} />
               <ConnectRow mark="x" label="X" on={x} onPress={() => void networks.press('x')} />
               {networks.note ? <Text style={styles.panelHint}>{networks.note}</Text> : null}
+            </Panel>
+            <Panel title="Safety and support">
+              <NavRow
+                label="Blocked people"
+                detail={social.blockedIds.length > 0 ? String(social.blockedIds.length) : undefined}
+                onPress={() => router.push('/blocked')}
+              />
+              <NavRow label="Safety tips" onPress={() => router.push('/legal/safety' as Href)} />
+              <NavRow label="Help" onPress={() => router.push('/legal/help' as Href)} />
+              <NavRow label="Terms of Use" onPress={() => router.push('/legal/terms' as Href)} />
+              <NavRow label="Privacy Policy" onPress={() => router.push('/legal/privacy' as Href)} />
             </Panel>
             <Pressable
               accessibilityRole="button"
@@ -895,8 +1068,43 @@ function clampMeetAge(value: string, fallback: number) {
   return Math.min(number, 99);
 }
 
-function photoSource(photo: string | ImageSourcePropType): ImageSourcePropType {
-  return typeof photo === 'string' ? { uri: photo } : photo;
+function Stepper({
+  label,
+  value,
+  onMinus,
+  onPlus,
+}: {
+  label: string;
+  value: string;
+  onMinus: () => void;
+  onPlus: () => void;
+}) {
+  return (
+    <View style={styles.stepper}>
+      <Text style={styles.stepperLabel}>{label}</Text>
+      <View style={styles.stepperControls}>
+        <PressableScale accessibilityRole="button" accessibilityLabel={`Decrease ${label}`} onPress={onMinus} style={styles.stepButton}>
+          <Text style={styles.stepGlyph}>−</Text>
+        </PressableScale>
+        <Text style={styles.stepValue}>{value}</Text>
+        <PressableScale accessibilityRole="button" accessibilityLabel={`Increase ${label}`} onPress={onPlus} style={styles.stepButton}>
+          <Text style={styles.stepGlyph}>+</Text>
+        </PressableScale>
+      </View>
+    </View>
+  );
+}
+
+function NavRow({ label, detail, onPress }: { label: string; detail?: string; onPress: () => void }) {
+  return (
+    <PressableScale accessibilityRole="button" scaleTo={0.99} onPress={onPress} style={styles.navRow}>
+      <Text style={styles.navLabel}>{label}</Text>
+      <View style={styles.navEnd}>
+        {detail ? <Text style={styles.navDetail}>{detail}</Text> : null}
+        <Icon name="chevron" size={18} color={colors.muted} />
+      </View>
+    </PressableScale>
+  );
 }
 
 function Panel({ title, children, fill }: { title?: string; children: ReactNode; fill?: boolean }) {
@@ -1032,6 +1240,115 @@ const styles = StyleSheet.create({
     borderColor: colors.mist,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  stepper: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  stepperLabel: {
+    fontSize: 16,
+    color: colors.ink,
+  },
+  stepperControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  stepButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepGlyph: {
+    fontSize: 22,
+    lineHeight: 24,
+    color: colors.ink,
+  },
+  stepValue: {
+    minWidth: 72,
+    textAlign: 'center',
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  navRow: {
+    minHeight: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+  },
+  navLabel: {
+    fontSize: 16,
+    color: colors.ink,
+  },
+  navEnd: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  navDetail: {
+    fontSize: 15,
+    color: colors.muted,
+  },
+  photoTools: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 8,
+  },
+  photoTool: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoToolOff: {
+    opacity: 0.35,
+  },
+  promptBlock: {
+    marginTop: 12,
+  },
+  promptQuestion: {
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    color: colors.muted,
+  },
+  promptSwap: {
+    marginTop: 2,
+    fontSize: 12,
+    color: colors.coral,
+  },
+  promptAnswer: {
+    marginTop: 4,
+    fontSize: 17,
+    lineHeight: 23,
+    color: colors.ink,
+  },
+  promptRemove: {
+    marginTop: 6,
+    minHeight: 32,
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.coral,
+  },
+  settingsLink: {
+    minHeight: 44,
+    paddingTop: 10,
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.coral,
   },
   logOutLabel: {
     color: colors.foam,

@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router, type Href } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { AlertsBell } from '@/components/AlertsBell';
 import { Glass } from '@/components/Glass';
+import { PressableScale, Reveal } from '@/components/Motion';
+import { EmptyState } from '@/components/States';
+import { formatWhen } from '@/logic/time';
 import { PickMeetTime } from '@/components/PickMeetTime';
 import { Screen } from '@/components/Screen';
 import { Subtabs } from '@/components/Subtabs';
@@ -19,31 +23,80 @@ const statusLabel = {
 
 export default function PlansScreen() {
   const { plans, heldSlotKeys, confirmPlan, swapPlan, changeSetTime, confirmSetTime, addDateWindow } = useSea();
-  const [tab, setTab] = useState<'open' | 'set'>('open');
-  const meetups = plans.filter(
-    (plan) => plan.reason !== 'alike' && (tab === 'set' ? plan.status === 'set' : plan.status !== 'set'),
+  const { social } = useSea();
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<'open' | 'set' | 'messages'>(
+    params.tab === 'set' || params.tab === 'messages' ? params.tab : 'open',
   );
+  const matches = plans.filter((plan) => plan.reason !== 'alike');
+  const meetups = matches.filter((plan) => (tab === 'set' ? plan.status === 'set' : plan.status !== 'set'));
+  const unread = social.unreadMessages;
 
   return (
-    <Screen>
+    <Screen corner={<AlertsBell />}>
       <View style={styles.header}>
         <Text style={styles.title}>Date</Text>
         <Subtabs
           tabs={[
             { id: 'open', label: 'Open' },
             { id: 'set', label: 'Set' },
+            { id: 'messages', label: unread > 0 ? `Messages ${unread}` : 'Messages' },
           ]}
           value={tab}
           onChange={setTab}
         />
       </View>
       <ScrollView style={styles.list} contentContainerStyle={styles.page} contentInsetAdjustmentBehavior="never">
-        {meetups.length === 0 ? (
-          <Text style={styles.empty}>None yet.</Text>
+        {tab === 'messages' ? (
+          matches.length === 0 ? (
+            <EmptyState
+              icon="chat"
+              title="No messages yet"
+              body="When you match with someone, you can write to them here."
+            />
+          ) : (
+            matches.map((plan, index) => {
+              const thread = social.threads[plan.person.id] ?? [];
+              const last = thread[thread.length - 1];
+              const count = social.unread[plan.person.id] ?? 0;
+              return (
+                <Reveal key={plan.person.id} index={index}>
+                  <PressableScale
+                    accessibilityRole="button"
+                    scaleTo={0.98}
+                    onPress={() => router.push(`/chat/${plan.person.id}` as Href)}
+                    style={styles.threadWrap}
+                  >
+                    <Glass style={styles.thread}>
+                      <Image source={plan.person.photo} style={styles.threadPhoto} />
+                      <View style={styles.whoCopy}>
+                        <Text style={styles.name}>{plan.person.name}</Text>
+                        <Text style={[styles.preview, count > 0 && styles.previewNew]} numberOfLines={1}>
+                          {last ? last.text : 'Say hello'}
+                        </Text>
+                        {last ? <Text style={styles.threadWhen}>{formatWhen(last.at)}</Text> : null}
+                      </View>
+                      {count > 0 ? <View style={styles.unreadDot} /> : null}
+                    </Glass>
+                  </PressableScale>
+                </Reveal>
+              );
+            })
+          )
+        ) : meetups.length === 0 ? (
+          <EmptyState
+            icon="calendar"
+            title={tab === 'set' ? 'No dates set' : 'Nothing to plan yet'}
+            body={
+              tab === 'set'
+                ? 'Confirm a time in Open and it moves here.'
+                : 'Matches from Spark, Crush, and Street Crush show up here.'
+            }
+          />
         ) : (
-          meetups.map((plan) => (
+          meetups.map((plan, index) => (
+            <Reveal key={`${plan.reason}:${plan.person.id}`} index={index}>
             <PlanCard
-              key={`${plan.reason}:${plan.person.id}`}
               plan={plan}
               bookedKeys={heldSlotKeys}
               onConfirm={() => confirmPlan(plan.person.id)}
@@ -52,6 +105,7 @@ export default function PlansScreen() {
               onConfirmTime={() => confirmSetTime(plan.person.id)}
               onPickTime={(window) => addDateWindow(window)}
             />
+            </Reveal>
           ))
         )}
       </ScrollView>
@@ -114,6 +168,13 @@ function PlanCard({
           : null}
         <Text style={styles.status}>{status}</Text>
       </View>
+      <PressableScale
+        accessibilityRole="button"
+        onPress={() => router.push(`/chat/${plan.person.id}` as Href)}
+        style={styles.messageButton}
+      >
+        <Text style={styles.secondaryLabel}>Message {plan.person.name.split(' ')[0]}</Text>
+      </PressableScale>
       {plan.status === 'suggested' ? (
         <View style={styles.actions}>
           <Pressable accessibilityRole="button" onPress={onSwap} style={styles.secondary}>
@@ -169,11 +230,6 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontSize: 32,
     fontWeight: '700',
-    color: colors.foam,
-  },
-  empty: {
-    fontSize: 16,
-    lineHeight: 23,
     color: colors.foam,
   },
   card: {
@@ -244,6 +300,50 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: colors.muted,
+  },
+  messageButton: {
+    minHeight: 44,
+    marginTop: 14,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  threadWrap: {
+    marginBottom: 12,
+  },
+  thread: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: 22,
+  },
+  threadPhoto: {
+    width: 64,
+    height: 64,
+    borderRadius: 16,
+  },
+  preview: {
+    marginTop: 2,
+    fontSize: 15,
+    color: colors.muted,
+  },
+  previewNew: {
+    color: colors.ink,
+    fontWeight: '700',
+  },
+  threadWhen: {
+    marginTop: 2,
+    fontSize: 12,
+    color: colors.muted,
+  },
+  unreadDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.coral,
   },
   actions: {
     flexDirection: 'row',

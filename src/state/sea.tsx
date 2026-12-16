@@ -1,7 +1,12 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
-import { Platform, type ImageSourcePropType } from 'react-native';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { Linking, Platform, type ImageSourcePropType } from 'react-native';
 import { Contact, ContactField, requestPermissionsAsync } from 'expo-contacts';
 import { profiles, type Gender, type Person } from '@/data/profiles';
+import type { Prompt } from '@/data/prompts';
+import { appleStillValid, refreshToken, revokeToken } from '@/logic/providerAuth';
+import { clearSession, isExpired, loadSession, saveSession, type LoginMethod, type Provider, type Session, type StoredToken } from '@/logic/session';
+import { useSocial } from '@/state/useSocial';
+import { tap, success } from '@/logic/haptics';
 import { buildPlan, parseList, sharedType, sharedWords, type Plan } from '@/logic/match';
 import {
   bestMeeting,
@@ -87,6 +92,7 @@ export type Me = {
   jobTitle: string;
   hobby: string;
   datingGoal: string;
+  prompts: Prompt[];
   types: TypeEntry[];
   goodAt: string;
   taste: string;
@@ -98,7 +104,7 @@ export type Me = {
   radiusMiles: number;
 };
 
-export type LoginMethod = 'email' | 'google' | 'apple' | 'meta' | 'x';
+export type { LoginMethod };
 
 export type AccountSettings = {
   email: string;
@@ -116,7 +122,24 @@ export type AccountSettings = {
 type SeaValue = {
   loggedIn: boolean;
   loginMethod: LoginMethod | null;
-  logIn: (method: LoginMethod, identity?: { email?: string; password?: string }) => void;
+  ready: boolean;
+  sessionNote: string | null;
+  logIn: (
+    method: LoginMethod,
+    identity?: {
+      email?: string;
+      password?: string;
+      name?: string;
+      token?: StoredToken;
+      appleUser?: string;
+      practiceNote?: string;
+    },
+  ) => void;
+  signInNote: string | null;
+  tokenFor: (provider: Exclude<Provider, 'apple'>) => StoredToken | undefined;
+  setNetwork: (network: 'meta' | 'x', on: boolean, token?: StoredToken) => void;
+  disconnectContacts: () => void;
+  contactsDenied: boolean;
   account: AccountSettings;
   updateAccount: (patch: Partial<AccountSettings>) => void;
   logOut: () => void;
@@ -133,8 +156,6 @@ type SeaValue = {
   meta: boolean;
   x: boolean;
   connectContacts: () => Promise<void>;
-  toggleMeta: () => void;
-  toggleX: () => void;
   crushIds: string[];
   noticedIds: string[];
   toggleCrush: (id: string, source?: 'open' | 'private') => void;
@@ -159,6 +180,13 @@ type SeaValue = {
   heldSlotKeys: string[];
   interestScore: (person: Person) => { interests: string[]; type: string[] };
   crushMatch: (person: Person) => string[];
+  social: ReturnType<typeof useSocial>;
+  blockPerson: (id: string) => void;
+  unmatch: (id: string) => void;
+  matchWith: Person | null;
+  dismissMatch: () => void;
+  introSeen: boolean;
+  finishIntro: () => void;
 };
 
 const SeaContext = createContext<SeaValue | null>(null);
@@ -184,6 +212,9 @@ const emptyMe: Me = {
   jobTitle: 'Bookseller',
   hobby: 'coffee, walking, live music',
   datingGoal: 'A relationship',
+  prompts: [
+    { id: 'A perfect Sunday looks like', question: 'A perfect Sunday looks like', answer: 'Coffee, a long walk, and nowhere to be.' },
+  ],
   types: [
     { id: 'type-greta', name: 'Greta Lee', adultPerformer: false, company: '' },
     { id: 'type-dev', name: 'Dev Patel', adultPerformer: false, company: '' },
@@ -219,6 +250,7 @@ function freshMe(): Me {
     ...emptyMe,
     showMe: [...emptyMe.showMe],
     photos: emptyMe.photos.map((photo) => ({ ...photo })),
+    prompts: emptyMe.prompts.map((prompt) => ({ ...prompt })),
     types: emptyMe.types.map((entry) => ({ ...entry })),
     availability: [...emptyMe.availability],
   };
@@ -384,7 +416,102 @@ export function SeaProvider({ children }: { children: ReactNode }) {
   const [figures, setFigures] = useState<FigureCrush[]>(exampleFigures);
   const [dateWindows, setDateWindows] = useState<DateWindow[]>(starterWindows);
   const [x, setX] = useState(true);
+  const social = useSocial();
+  const [ready, setReady] = useState(false);
+  const [tokens, setTokens] = useState<Session['tokens']>({});
+  const [appleUser, setAppleUser] = useState<string | undefined>();
+  const [sessionNote, setSessionNote] = useState<string | null>(null);
+  const [signInNote, setSignInNote] = useState<string | null>(null);
+  const [contactsDenied, setContactsDenied] = useState(false);
+  const [matchWith, setMatchWith] = useState<Person | null>(null);
+  const [introSeen, setIntroSeen] = useState(false);
   const [account, setAccount] = useState<AccountSettings>(starterAccount);
+
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const launchUrl = __DEV__ ? await Linking.getInitialURL() : null;
+      if (launchUrl?.includes('autologin=1')) {
+        setMe({ ...freshMe(), name: 'Jacen', showMe: ['Woman', 'Man'] });
+        setLoginMethod('email');
+        setIntroSeen(true);
+        setLoggedIn(true);
+        setReady(true);
+        return;
+      }
+      const saved = await loadSession();
+      if (!live) {
+        return;
+      }
+      if (!saved) {
+        setReady(true);
+        return;
+      }
+      let note: string | null = null;
+      if (saved.method === 'apple' && saved.appleUser && !(await appleStillValid(saved.appleUser))) {
+        note = 'Your Apple sign-in was revoked. Log in again.';
+      }
+      const fresh = { ...saved.tokens };
+      const connections = { ...saved.connections };
+      for (const provider of ['google', 'meta', 'x'] as const) {
+        const token = fresh[provider];
+        if (!token || !isExpired(token)) {
+          continue;
+        }
+        const next = await refreshToken(provider, token);
+        if (next) {
+          fresh[provider] = next;
+          continue;
+        }
+        delete fresh[provider];
+        if (provider === saved.method) {
+          note = `Your ${provider === 'x' ? 'X' : provider[0].toUpperCase() + provider.slice(1)} sign-in expired. Log in again.`;
+        } else if (provider === 'meta' || provider === 'x') {
+          connections[provider] = false;
+        }
+      }
+      if (!live) {
+        return;
+      }
+      if (note) {
+        await clearSession();
+        setSessionNote(note);
+        setReady(true);
+        return;
+      }
+      setTokens(fresh);
+      setAppleUser(saved.appleUser);
+      setLoginMethod(saved.method);
+      setAccount((current) => ({ ...current, email: saved.email ?? current.email }));
+      if (saved.name) {
+        setMe((current) => ({ ...current, name: current.name || (saved.name as string) }));
+      }
+      setFacebook(connections.meta);
+      setInstagram(connections.meta);
+      setX(connections.x);
+      setIntroSeen(true);
+      setLoggedIn(true);
+      setReady(true);
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!ready || !loggedIn || !loginMethod) {
+      return;
+    }
+    void saveSession({
+      method: loginMethod,
+      email: account.email || undefined,
+      name: me.name || undefined,
+      appleUser,
+      tokens,
+      connections: { meta: facebook && instagram, x },
+      savedAt: Date.now(),
+    });
+  }, [ready, loggedIn, loginMethod, account.email, me.name, appleUser, tokens, facebook, instagram, x]);
 
   const [checkedWindows, setCheckedWindows] = useState<DateWindow[] | null>(null);
   if (checkedWindows !== dateWindows) {
@@ -458,8 +585,9 @@ export function SeaProvider({ children }: { children: ReactNode }) {
     (me.gender === null || person.interestedIn.includes(me.gender)) &&
     person.age >= meetMin &&
     person.age <= meetMax;
-  const people = profiles.filter(matchesMeet);
-  const setDespiteGender = profiles.filter(
+  const visible = profiles.filter((person) => !social.blockedIds.includes(person.id));
+  const people = visible.filter(matchesMeet);
+  const setDespiteGender = visible.filter(
     (person) =>
       !matchesMeet(person) &&
       confirmedIds.includes(person.id) &&
@@ -467,7 +595,7 @@ export function SeaProvider({ children }: { children: ReactNode }) {
       person.age >= meetMin &&
       person.age <= meetMax,
   );
-  const matchedSawYou = profiles.filter(
+  const matchedSawYou = visible.filter(
     (person) => person.noticedYou && noticedIds.includes(person.id) && !matchesMeet(person),
   );
   const extraDates = new Map<string, Person>();
@@ -547,12 +675,65 @@ export function SeaProvider({ children }: { children: ReactNode }) {
     );
   }
 
+  function notify(kind: 'match' | 'sawme' | 'plan', text: string, personId: string) {
+    const allowed =
+      kind === 'match' ? account.notifyMatches : kind === 'sawme' ? account.notifySawMe : account.notifyPlans;
+    if (allowed) {
+      social.addAlert(kind, text, personId);
+    }
+  }
+
+  function signOutEverywhere() {
+    for (const provider of ['google', 'meta', 'x'] as const) {
+      const token = tokens[provider];
+      if (token) {
+        void revokeToken(provider, token);
+      }
+    }
+    void clearSession();
+    setTokens({});
+    setAppleUser(undefined);
+    setLoginMethod(null);
+    setLoggedIn(false);
+  }
+
+  function unmatch(id: string) {
+    const drop = (current: Record<string, string>) => {
+      if (!(id in current)) {
+        return current;
+      }
+      const next = { ...current };
+      delete next[id];
+      return next;
+    };
+    setCrushIds((current) => current.filter((item) => item !== id));
+    setCrushFrom(drop as (current: Record<string, 'open' | 'private'>) => Record<string, 'open' | 'private'>);
+    setNoticedIds((current) => current.filter((item) => item !== id));
+    setAskedIds((current) => current.filter((item) => item !== id));
+    setConfirmedIds((current) => current.filter((item) => item !== id));
+    setBooked(drop);
+    setPending(drop);
+    social.dropThread(id);
+  }
+
   const value: SeaValue = {
     loggedIn,
     loginMethod,
+    ready,
+    sessionNote,
+    signInNote,
     logIn: (method, identity) => {
+      setSessionNote(null);
+      setSignInNote(identity?.practiceNote ?? null);
       setLoginMethod(method);
       setLoggedIn(true);
+      setAppleUser(identity?.appleUser);
+      if (identity?.token && method !== 'apple' && method !== 'email') {
+        setTokens((current) => ({ ...current, [method]: identity.token }));
+      }
+      if (identity?.name && !(me.name ?? '').trim()) {
+        setMe((current) => ({ ...current, name: identity.name as string }));
+      }
       if (identity?.email || identity?.password) {
         setAccount((current) => ({
           ...current,
@@ -561,11 +742,12 @@ export function SeaProvider({ children }: { children: ReactNode }) {
         }));
       }
     },
+    tokenFor: (provider) => tokens[provider],
+    contactsDenied,
     account,
     updateAccount: (patch) => setAccount((current) => ({ ...current, ...patch })),
     logOut: () => {
-      setLoginMethod(null);
-      setLoggedIn(false);
+      signOutEverywhere();
     },
     deleteAccount: () => {
       setMe(freshMe());
@@ -599,8 +781,10 @@ export function SeaProvider({ children }: { children: ReactNode }) {
       setFigures(exampleFigures);
       setDateWindows(starterWindows);
       setAccount(starterAccount());
-      setLoginMethod(null);
-      setLoggedIn(false);
+      social.resetSocial();
+      setMatchWith(null);
+      setIntroSeen(false);
+      signOutEverywhere();
     },
     me,
     updateMe: (patch) => setMe((current) => ({ ...current, ...patch })),
@@ -635,7 +819,8 @@ export function SeaProvider({ children }: { children: ReactNode }) {
       try {
         const permission = await requestPermissionsAsync();
         if (permission.status !== 'granted') {
-          setContactsNote('Contacts access was not allowed.');
+          setContactsDenied(true);
+          setContactsNote('Contacts access was not allowed. You can allow it in Settings.');
           return;
         }
         const details = await Contact.getAllDetails([ContactField.FULL_NAME], { limit: 40 });
@@ -643,6 +828,7 @@ export function SeaProvider({ children }: { children: ReactNode }) {
           .map((item) => ({ id: item.id, name: item.fullName?.trim() ?? '' }))
           .filter((item) => item.name.length > 0);
         setContactsOn(true);
+        setContactsDenied(false);
         if (next.length === 0) {
           setContactsNote('No named contacts on this phone.');
           return;
@@ -653,15 +839,46 @@ export function SeaProvider({ children }: { children: ReactNode }) {
         setContactsNote('Contacts could not be opened on this device.');
       }
     },
-    toggleMeta: () => {
-      setFacebook((current) => !current);
-      setInstagram((current) => !current);
+    setNetwork: (network, on, token) => {
+      if (network === 'meta') {
+        setFacebook(on);
+        setInstagram(on);
+      } else {
+        setX(on);
+      }
+      if (on && token) {
+        setTokens((current) => ({ ...current, [network]: token }));
+        return;
+      }
+      if (!on && loginMethod !== network) {
+        const old = tokens[network];
+        if (old) {
+          void revokeToken(network, old);
+        }
+        setTokens((current) => {
+          const next = { ...current };
+          delete next[network];
+          return next;
+        });
+      }
     },
-    toggleX: () => setX((current) => !current),
+    disconnectContacts: () => {
+      setContactsOn(false);
+      setContactsNote(null);
+      setContactsDenied(false);
+    },
     crushIds,
     noticedIds,
     toggleCrush: (id, source = 'private') => {
       const removing = crushIds.includes(id);
+      const person = profiles.find((item) => item.id === id);
+      if (!removing && person?.crushesYou && networkOn(person)) {
+        setMatchWith(person);
+        success();
+        notify('match', `${person.name.split(' ')[0]} also has a crush on you.`, id);
+      } else {
+        tap();
+      }
       toggleId(id, setCrushIds);
       setCrushFrom((current) => {
         if (removing) {
@@ -674,6 +891,12 @@ export function SeaProvider({ children }: { children: ReactNode }) {
     },
     toggleNoticed: (id) => {
       const removing = noticedIds.includes(id);
+      const noticed = profiles.find((item) => item.id === id);
+      if (!removing && noticed?.noticedYou) {
+        setMatchWith(noticed);
+        success();
+        notify('sawme', `${noticed.name.split(' ')[0]} noticed you too.`, id);
+      }
       setNoticedIds((current) =>
         current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
       );
@@ -757,6 +980,9 @@ export function SeaProvider({ children }: { children: ReactNode }) {
     },
     confirmPlan: (id) => {
       const person = profiles.find((item) => item.id === id);
+      if (person && !confirmedIds.includes(id)) {
+        notify('plan', `Your date with ${person.name.split(' ')[0]} is confirmed.`, id);
+      }
       setConfirmedIds((current) => (current.includes(id) ? current : [...current, id]));
       if (!person) {
         return;
@@ -859,6 +1085,16 @@ export function SeaProvider({ children }: { children: ReactNode }) {
     heldSlotKeys: [...new Set([...Object.values(booked), ...Object.values(pending)])],
     interestScore,
     crushMatch,
+    social,
+    blockPerson: (id) => {
+      social.blockPerson(id);
+      unmatch(id);
+    },
+    unmatch,
+    matchWith,
+    dismissMatch: () => setMatchWith(null),
+    introSeen,
+    finishIntro: () => setIntroSeen(true),
   };
 
   return <SeaContext.Provider value={value}>{children}</SeaContext.Provider>;

@@ -10,7 +10,6 @@ import {
   Text,
   TextInput,
   View,
-  type ImageSourcePropType,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { GenderPicker } from '@/components/GenderPicker';
@@ -19,6 +18,7 @@ import { Screen } from '@/components/Screen';
 import { Choice } from '@/components/ui';
 import { useSea } from '@/state/sea';
 import { colors } from '@/theme';
+import { photoSource } from '@/logic/photo';
 
 const datingGoals = ['A relationship', 'Something casual', 'New friends', 'Not sure yet'];
 
@@ -268,10 +268,6 @@ function Field({
 
 function digits(value: string) {
   return value.replace(/[^0-9]/g, '').slice(0, 2);
-}
-
-function photoSource(photo: string | ImageSourcePropType): ImageSourcePropType {
-  return typeof photo === 'string' ? { uri: photo } : photo;
 }
 
 const styles = StyleSheet.create({

@@ -9,8 +9,8 @@ import { useSea } from '@/state/sea';
 import { colors } from '@/theme';
 
 export default function ConnectScreen() {
-  const { next, note: signInNote } = useLocalSearchParams<{ next?: string; note?: string }>();
-  const { contactsOn, contactsNote, meta, x, connectContacts } = useSea();
+  const { next } = useLocalSearchParams<{ next?: string }>();
+  const { contactsOn, contactsNote, meta, x, signInNote } = useSea();
   const networks = useNetworks();
   const [showPasswordNote, setShowPasswordNote] = useState(true);
   const notice = networks.note ?? signInNote ?? null;
@@ -19,8 +19,13 @@ export default function ConnectScreen() {
     <Screen edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.page}>
         <Text style={styles.title}>People you know</Text>
-        <LinkRow mark="contacts" label="Contacts" on={contactsOn} onPress={() => void connectContacts()} />
+        <LinkRow mark="contacts" label="Contacts" on={contactsOn} onPress={() => void networks.pressContacts()} />
         {contactsNote ? <Text style={styles.note}>{contactsNote}</Text> : null}
+        {networks.contactsDenied ? (
+          <Pressable accessibilityRole="button" onPress={networks.openSettings}>
+            <Text style={styles.settingsLink}>Open Settings</Text>
+          </Pressable>
+        ) : null}
         <LinkRow mark="meta" label="Meta" on={meta} onPress={() => void networks.press('meta')} />
         <LinkRow mark="x" label="X" on={x} onPress={() => void networks.press('x')} />
         {notice ? <Text style={styles.note}>{notice}</Text> : null}
@@ -144,6 +149,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: colors.mist,
+  },
+  settingsLink: {
+    marginTop: 8,
+    minHeight: 44,
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.coral,
   },
   noteRow: {
     marginTop: 12,
