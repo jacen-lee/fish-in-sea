@@ -6,18 +6,21 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
   type ImageSourcePropType,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { BrandMark, type BrandName } from '@/components/BrandMark';
 import { Glass } from '@/components/Glass';
 import { Screen } from '@/components/Screen';
 import { Subtabs } from '@/components/Subtabs';
 import { Choice } from '@/components/ui';
 import { genderPlural, genders, type Gender } from '@/data/profiles';
 import { formatWhen } from '@/logic/time';
+import { useNetworks } from '@/logic/useNetworks';
 import { formatWindow, meetDays, toMinutes, type DateWindow, type MeetDay } from '@/logic/meet';
 import { useSea } from '@/state/sea';
 import { colors } from '@/theme';
@@ -41,13 +44,60 @@ type AboutDraft = {
 };
 
 export default function YouScreen() {
-  const { me, updateMe, dateWindows, replaceDateWindows } = useSea();
-  const [tab, setTab] = useState<'selfie' | 'photos' | 'about'>('selfie');
+  const {
+    me,
+    updateMe,
+    dateWindows,
+    replaceDateWindows,
+    logOut,
+    deleteAccount,
+    contactsOn,
+    contactsNote,
+    meta,
+    x,
+    connectContacts,
+    loginMethod,
+    account,
+    updateAccount,
+  } = useSea();
+  const networks = useNetworks();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordNote, setPasswordNote] = useState<string | null>(null);
+  const [tab, setTab] = useState<'photos' | 'about' | 'account'>('photos');
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<AboutDraft | null>(null);
   const [adding, setAdding] = useState(false);
   const [taking, setTaking] = useState(false);
   const [cameraNote, setCameraNote] = useState<string | null>(null);
+
+  function closePasswordForm() {
+    setChangingPassword(false);
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+  }
+
+  function savePassword() {
+    if (account.password.length > 0 && currentPassword !== account.password) {
+      setPasswordNote('The current password is not right.');
+      return;
+    }
+    if (newPassword.length === 0) {
+      setPasswordNote('Enter a new password.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordNote('The new passwords do not match.');
+      return;
+    }
+    updateAccount({ password: newPassword });
+    closePasswordForm();
+    setPasswordNote('Password changed.');
+  }
 
   async function takeSelfie() {
     if (taking) {
@@ -100,7 +150,7 @@ export default function YouScreen() {
       if (!result.canceled) {
         updateMe({
           photos: [
-            ...me.photos,
+            ...(me.photos ?? []),
             { id: `${Date.now()}`, source: result.assets[0].uri, caption: '' },
           ],
         });
@@ -165,7 +215,7 @@ export default function YouScreen() {
       <View style={styles.titleBar}>
         <View style={styles.titleRow}>
           <Text style={styles.title} numberOfLines={1}>
-            {me.name.trim() || 'My Profile'}
+            {(me.name ?? '').trim() || 'My Profile'}
           </Text>
           {tab === 'about' ? (
             <Pressable
@@ -178,6 +228,15 @@ export default function YouScreen() {
             </Pressable>
           ) : null}
         </View>
+        <Subtabs
+          tabs={[
+            { id: 'photos', label: 'Photos' },
+            { id: 'about', label: 'About Me' },
+            { id: 'account', label: 'Account' },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
       </View>
       <ScrollView
         style={styles.flex}
@@ -185,16 +244,8 @@ export default function YouScreen() {
         contentInsetAdjustmentBehavior="never"
         keyboardShouldPersistTaps="handled"
       >
-        <Subtabs
-          tabs={[
-            { id: 'selfie', label: 'Profile Picture' },
-            { id: 'photos', label: 'Photos' },
-            { id: 'about', label: 'About' },
-          ]}
-          value={tab}
-          onChange={setTab}
-        />
-        {tab === 'selfie' ? (
+        {tab === 'photos' ? (
+          <>
           <Glass style={styles.portrait}>
             {me.photo ? <Image source={photoSource(me.photo)} style={styles.profile} /> : null}
             <View style={styles.portraitFoot}>
@@ -205,25 +256,22 @@ export default function YouScreen() {
                 style={({ pressed }) => [styles.retake, pressed && styles.pressed]}
               >
                 <Text style={styles.retakeLabel}>
-                  {taking ? 'Opening camera' : me.photo ? 'Change profile picture' : 'Add profile picture'}
+                  {taking ? 'Opening camera' : me.photo ? 'Change profile photo' : 'Add profile photo'}
                 </Text>
               </Pressable>
               {cameraNote ? <Text style={styles.portraitWhen}>{cameraNote}</Text> : null}
             </View>
           </Glass>
-        ) : null}
-
-        {tab === 'photos' ? (
-          <Panel title="Photos">
+          <Panel title="Other Photos">
             <Text style={styles.panelHint}>Add a short description for each photo.</Text>
-            {me.photos.map((photo) => (
+            {(me.photos ?? []).map((photo) => (
               <View key={photo.id} style={styles.photoCard}>
                 <Image source={photoSource(photo.source)} style={styles.photoImage} />
                 <TextInput
                   value={photo.caption}
                   onChangeText={(caption) =>
                     updateMe({
-                      photos: me.photos.map((item) =>
+                      photos: (me.photos ?? []).map((item) =>
                         item.id === photo.id ? { ...item, caption: caption.slice(0, 80) } : item,
                       ),
                     })
@@ -237,6 +285,7 @@ export default function YouScreen() {
             ))}
             <Choice label={adding ? 'Adding' : 'Add a photo'} selected={false} onPress={() => void addPhoto()} />
           </Panel>
+          </>
         ) : null}
 
         {tab === 'about' ? (
@@ -437,9 +486,250 @@ export default function YouScreen() {
           </>
         ) : null}
 
+        {tab === 'account' ? (
+          <View style={styles.account}>
+            <Panel>
+              <ReadLine
+                flush
+                label="Signed in with"
+                value={
+                  loginMethod === 'email'
+                    ? 'Email'
+                    : loginMethod === 'google'
+                      ? 'Google'
+                      : loginMethod === 'apple'
+                        ? 'Apple'
+                        : loginMethod === 'meta'
+                          ? 'Meta'
+                          : loginMethod === 'x'
+                            ? 'X'
+                            : 'Not signed in'
+                }
+              />
+              <Line
+                label="Email"
+                value={account.email}
+                onChangeText={(email) => updateAccount({ email })}
+                placeholder="you@email.com"
+                keyboardType="email-address"
+              />
+              <Line
+                label="Phone"
+                value={account.phone}
+                onChangeText={(phone) => updateAccount({ phone })}
+                placeholder="Phone number"
+                keyboardType="phone-pad"
+              />
+              {changingPassword ? (
+                <>
+                  {account.password.length > 0 ? (
+                    <Line
+                      label="Current password"
+                      value={currentPassword}
+                      onChangeText={setCurrentPassword}
+                      placeholder="Current password"
+                      secure
+                    />
+                  ) : null}
+                  <Line
+                    label="New password"
+                    value={newPassword}
+                    onChangeText={setNewPassword}
+                    placeholder="New password"
+                    secure
+                  />
+                  <Line
+                    label="Confirm new password"
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    placeholder="Confirm new password"
+                    secure
+                  />
+                  <View style={styles.passwordActions}>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={savePassword}
+                      style={({ pressed }) => [styles.addTime, styles.passwordSave, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.addTimeLabel}>Save password</Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        closePasswordForm();
+                        setPasswordNote(null);
+                      }}
+                      style={({ pressed }) => [styles.passwordCancel, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.passwordCancelLabel}>Cancel</Text>
+                    </Pressable>
+                  </View>
+                </>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setChangingPassword(true);
+                    setPasswordNote(null);
+                  }}
+                  style={({ pressed }) => [styles.passwordLink, pressed && styles.pressed]}
+                >
+                  <Text style={styles.passwordLinkLabel}>Change my password</Text>
+                </Pressable>
+              )}
+              {passwordNote ? <Text style={styles.panelHint}>{passwordNote}</Text> : null}
+            </Panel>
+            <Panel title="Notifications">
+              <SettingSwitch
+                label="New matches"
+                on={account.notifyMatches}
+                onChange={(notifyMatches) => updateAccount({ notifyMatches })}
+              />
+              <SettingSwitch
+                label="Someone saw you"
+                on={account.notifySawMe}
+                onChange={(notifySawMe) => updateAccount({ notifySawMe })}
+              />
+              <SettingSwitch
+                label="Plans"
+                on={account.notifyPlans}
+                onChange={(notifyPlans) => updateAccount({ notifyPlans })}
+              />
+            </Panel>
+            <Panel title="Privacy">
+              <SettingSwitch
+                label="Pause my account"
+                hint="You stay signed in. New people cannot find you."
+                on={account.paused}
+                onChange={(paused) => updateAccount({ paused })}
+              />
+              <SettingSwitch
+                label="Show me in Spark"
+                on={account.discoverable}
+                onChange={(discoverable) => updateAccount({ discoverable })}
+              />
+              <SettingSwitch
+                label="Hide me from my contacts"
+                on={account.hideFromContacts}
+                onChange={(hideFromContacts) => updateAccount({ hideFromContacts })}
+              />
+              <SettingSwitch
+                label="Share my location"
+                on={account.shareLocation}
+                onChange={(shareLocation) => updateAccount({ shareLocation })}
+              />
+            </Panel>
+            <Panel title="Connected">
+              <Text style={styles.panelHint}>Meta and X do not ask for a password.</Text>
+              <ConnectRow mark="contacts" label="Contacts" on={contactsOn} onPress={() => void connectContacts()} />
+              {contactsNote ? <Text style={styles.panelHint}>{contactsNote}</Text> : null}
+              <ConnectRow mark="meta" label="Meta" on={meta} onPress={() => void networks.press('meta')} />
+              <ConnectRow mark="x" label="X" on={x} onPress={() => void networks.press('x')} />
+              {networks.note ? <Text style={styles.panelHint}>{networks.note}</Text> : null}
+            </Panel>
+            <Pressable
+              accessibilityRole="button"
+              onPress={logOut}
+              style={({ pressed }) => [styles.logOut, pressed && styles.pressed]}
+            >
+              <Text style={styles.logOutLabel}>Log out</Text>
+            </Pressable>
+            {confirmDelete ? (
+              <View style={styles.deleteConfirm}>
+                <Text style={styles.deleteCopy}>Delete your profile and sign out?</Text>
+                <View style={styles.deleteRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setConfirmDelete(false)}
+                    style={({ pressed }) => [styles.deleteCancel, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.deleteCancelLabel}>Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={deleteAccount}
+                    style={({ pressed }) => [styles.deleteNow, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.deleteNowLabel}>Delete account</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setConfirmDelete(true)}
+                style={({ pressed }) => [styles.deleteAsk, pressed && styles.pressed]}
+              >
+                <Text style={styles.deleteAskLabel}>Delete account</Text>
+              </Pressable>
+            )}
+          </View>
+        ) : null}
+
       </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
+  );
+}
+
+function SettingSwitch({
+  label,
+  hint,
+  on,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: on }}
+      onPress={() => onChange(!on)}
+      style={styles.setting}
+    >
+      <View style={styles.settingCopy}>
+        <Text style={styles.settingLabel}>{label}</Text>
+        {hint ? <Text style={styles.settingHint}>{hint}</Text> : null}
+      </View>
+      <Switch
+        value={on}
+        onValueChange={onChange}
+        pointerEvents="none"
+        trackColor={{ false: '#C9D5D2', true: colors.coral }}
+        thumbColor={colors.foam}
+      />
+    </Pressable>
+  );
+}
+
+function ConnectRow({
+  mark,
+  label,
+  on,
+  onPress,
+}: {
+  mark: BrandName;
+  label: string;
+  on: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <View style={styles.connectRow}>
+      <View style={styles.connectIdentity}>
+        <BrandMark name={mark} />
+        <Text style={styles.connectLabel}>{label}</Text>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onPress}
+        style={({ pressed }) => [styles.connect, on && styles.connectOn, pressed && styles.pressed]}
+      >
+        <Text style={[styles.connectText, on && styles.connectTextOn]}>{on ? 'Connected' : 'Connect'}</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -633,13 +923,15 @@ function Line({
   onChangeText,
   placeholder,
   keyboardType,
+  secure,
   flush,
 }: {
   label?: string;
   value: string;
   onChangeText: (value: string) => void;
   placeholder: string;
-  keyboardType?: 'default' | 'number-pad';
+  keyboardType?: 'default' | 'number-pad' | 'email-address' | 'phone-pad';
+  secure?: boolean;
   flush?: boolean;
 }) {
   return (
@@ -651,6 +943,9 @@ function Line({
         placeholder={placeholder}
         placeholderTextColor="#8AA0A4"
         keyboardType={keyboardType}
+        secureTextEntry={secure}
+        autoCapitalize={keyboardType === 'email-address' ? 'none' : 'sentences'}
+        autoCorrect={keyboardType !== 'email-address'}
         style={styles.lineInput}
       />
     </View>
@@ -664,6 +959,133 @@ const styles = StyleSheet.create({
   page: {
     paddingHorizontal: 20,
     paddingBottom: 40,
+  },
+  account: {
+    marginTop: 8,
+    gap: 12,
+  },
+  setting: {
+    marginTop: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  settingCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  settingLabel: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  settingHint: {
+    marginTop: 2,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.muted,
+  },
+  connectRow: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  connectIdentity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  connectLabel: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  connect: {
+    minHeight: 44,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: '#C9D5D2',
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  connectOn: {
+    backgroundColor: colors.coral,
+    borderColor: colors.coral,
+  },
+  connectText: {
+    color: colors.ink,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  connectTextOn: {
+    color: colors.foam,
+  },
+  logOut: {
+    minHeight: 52,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: colors.mist,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logOutLabel: {
+    color: colors.foam,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  deleteAsk: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteAskLabel: {
+    color: colors.coral,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  deleteConfirm: {
+    gap: 12,
+  },
+  deleteCopy: {
+    color: colors.mist,
+    fontSize: 15,
+    lineHeight: 21,
+  },
+  deleteRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  deleteCancel: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.mist,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteCancelLabel: {
+    color: colors.foam,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  deleteNow: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 14,
+    backgroundColor: colors.coral,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteNowLabel: {
+    color: colors.foam,
+    fontSize: 15,
+    fontWeight: '700',
   },
   titleBar: {
     paddingHorizontal: 20,
@@ -874,6 +1296,36 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
+  },
+  passwordLink: {
+    alignSelf: 'flex-start',
+    marginTop: 8,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  passwordLinkLabel: {
+    color: colors.coral,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  passwordActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    marginTop: 4,
+  },
+  passwordSave: {
+    marginTop: 12,
+  },
+  passwordCancel: {
+    marginTop: 12,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  passwordCancelLabel: {
+    color: colors.muted,
+    fontSize: 15,
+    fontWeight: '700',
   },
   addTime: {
     marginTop: 16,

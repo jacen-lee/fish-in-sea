@@ -1,3 +1,4 @@
+import { type ReactNode } from 'react';
 import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Glass } from '@/components/Glass';
@@ -51,12 +52,14 @@ export function Choice({
   onPress,
   tone = 'card',
   fill = false,
+  mark,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   tone?: 'card' | 'sea';
   fill?: boolean;
+  mark?: ReactNode;
 }) {
   const onSea = tone === 'sea' && !selected;
   return (
@@ -76,15 +79,18 @@ export function Choice({
           fill && styles.choiceFill,
         ]}
       >
-        <Text
-          style={[
-            styles.choiceLabel,
-            tone === 'sea' && styles.choiceLabelSea,
-            selected && styles.choiceLabelOn,
-          ]}
-        >
-          {label}
-        </Text>
+        <View style={styles.choiceRow}>
+          {mark}
+          <Text
+            style={[
+              styles.choiceLabel,
+              tone === 'sea' && styles.choiceLabelSea,
+              selected && styles.choiceLabelOn,
+            ]}
+          >
+            {label}
+          </Text>
+        </View>
       </Glass>
     </Pressable>
   );
@@ -158,6 +164,11 @@ const styles = StyleSheet.create({
   choiceOn: {
     backgroundColor: colors.coral,
     borderColor: colors.coral,
+  },
+  choiceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   choiceLabel: {
     color: colors.ink,

@@ -1,28 +1,32 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BrandMark, type BrandName } from '@/components/BrandMark';
 import { Glass } from '@/components/Glass';
 import { Screen } from '@/components/Screen';
+import { useNetworks } from '@/logic/useNetworks';
 import { useSea } from '@/state/sea';
 import { colors } from '@/theme';
 
 export default function ConnectScreen() {
-  const { next } = useLocalSearchParams<{ next?: string }>();
-  const { contactsOn, contactsNote, facebook, instagram, connectContacts, toggleFacebook, toggleInstagram } =
-    useSea();
+  const { next, note: signInNote } = useLocalSearchParams<{ next?: string; note?: string }>();
+  const { contactsOn, contactsNote, meta, x, connectContacts } = useSea();
+  const networks = useNetworks();
   const [showPasswordNote, setShowPasswordNote] = useState(true);
+  const notice = networks.note ?? signInNote ?? null;
 
   return (
     <Screen edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.page}>
         <Text style={styles.title}>People you know</Text>
-        <LinkRow label="Contacts" on={contactsOn} onPress={() => void connectContacts()} />
+        <LinkRow mark="contacts" label="Contacts" on={contactsOn} onPress={() => void connectContacts()} />
         {contactsNote ? <Text style={styles.note}>{contactsNote}</Text> : null}
-        <LinkRow label="Facebook" on={facebook} onPress={toggleFacebook} />
-        <LinkRow label="Instagram" on={instagram} onPress={toggleInstagram} />
+        <LinkRow mark="meta" label="Meta" on={meta} onPress={() => void networks.press('meta')} />
+        <LinkRow mark="x" label="X" on={x} onPress={() => void networks.press('x')} />
+        {notice ? <Text style={styles.note}>{notice}</Text> : null}
         {showPasswordNote ? (
           <View style={styles.noteRow}>
-            <Text style={styles.noteFlex}>Facebook and Instagram do not ask for a password.</Text>
+            <Text style={styles.noteFlex}>Meta and X do not ask for a password.</Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Dismiss"
@@ -52,10 +56,23 @@ export default function ConnectScreen() {
   );
 }
 
-function LinkRow({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+function LinkRow({
+  mark,
+  label,
+  on,
+  onPress,
+}: {
+  mark: BrandName;
+  label: string;
+  on: boolean;
+  onPress: () => void;
+}) {
   return (
     <Glass style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
+      <View style={styles.identity}>
+        <BrandMark name={mark} />
+        <Text style={styles.rowLabel}>{label}</Text>
+      </View>
       <Pressable
         accessibilityRole="button"
         onPress={onPress}
@@ -89,6 +106,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
+  },
+  identity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
   },
   rowLabel: {
     fontSize: 18,

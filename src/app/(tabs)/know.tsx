@@ -12,6 +12,7 @@ import {
   type ImageSourcePropType,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { BrandMark } from '@/components/BrandMark';
 import { Glass } from '@/components/Glass';
 import { RealLifeCrushes } from '@/components/RealLifeCrushes';
 import { SwipeToRemove } from '@/components/SwipeToRemove';
@@ -20,6 +21,7 @@ import { Subtabs } from '@/components/Subtabs';
 import { Choice } from '@/components/ui';
 import { profiles, type Person } from '@/data/profiles';
 import { findPeople, type FoundPerson } from '@/logic/findPerson';
+import { useNetworks } from '@/logic/useNetworks';
 import { useSea, type FigureCrush } from '@/state/sea';
 import { colors } from '@/theme';
 
@@ -30,22 +32,22 @@ export default function PeopleIKnowScreen() {
     toggleCrush,
     contactsOn,
     contactsNote,
-    facebook,
-    instagram,
+    meta,
+    x,
     connectContacts,
-    toggleFacebook,
-    toggleInstagram,
+    account,
     people,
     figures,
     addFigure,
     removeFigure,
   } = useSea();
+  const networks = useNetworks();
   const [tab, setTab] = useState<'private' | 'public' | 'real'>('private');
   const [realLife, setRealLife] = useState<'saw' | 'sawme'>('saw');
   const [pendingCrush, setPendingCrush] = useState<string[]>([]);
   const [searching, setSearching] = useState(false);
   const [peopleQuery, setPeopleQuery] = useState('');
-  const contactItems = contactsOn
+  const contactItems = contactsOn && !account.hideFromContacts
     ? deviceContacts.map((contact) => ({
         id: contact.id,
         name: contact.name,
@@ -55,13 +57,13 @@ export default function PeopleIKnowScreen() {
     : [];
   const socialItems = people
     .filter((person) => !person.noticedYou)
-    .filter((person) => person.network === 'facebook' || person.network === 'instagram')
+    .filter((person) => person.network === 'facebook' || person.network === 'instagram' || person.network === 'x')
     .map((person) => ({
       id: person.id,
       name: person.name,
-      source: person.network === 'facebook' ? 'Facebook' : 'Instagram',
+      source: person.network === 'x' ? 'X' : 'Meta',
       person,
-      connected: person.network === 'facebook' ? facebook : instagram,
+      connected: person.network === 'x' ? x : meta,
     }));
   const crushedPrivate = [...contactItems, ...socialItems]
     .filter((item) => crushIds.includes(item.id))
@@ -127,16 +129,35 @@ export default function PeopleIKnowScreen() {
           <>
         <View style={styles.connect}>
           {contactsOn ? null : (
-            <Choice label="Contacts" selected={false} tone="sea" onPress={() => void connectContacts()} />
+            <Choice
+              mark={<BrandMark name="contacts" size={18} onDark />}
+              label="Contacts"
+              selected={false}
+              tone="sea"
+              onPress={() => void connectContacts()}
+            />
           )}
-          {facebook ? null : (
-            <Choice label="Facebook" selected={false} tone="sea" onPress={toggleFacebook} />
+          {meta ? null : (
+            <Choice
+              mark={<BrandMark name="meta" size={18} />}
+              label="Meta"
+              selected={false}
+              tone="sea"
+              onPress={() => void networks.press('meta')}
+            />
           )}
-          {instagram ? null : (
-            <Choice label="Instagram" selected={false} tone="sea" onPress={toggleInstagram} />
+          {x ? null : (
+            <Choice
+              mark={<BrandMark name="x" size={18} onDark />}
+              label="X"
+              selected={false}
+              tone="sea"
+              onPress={() => void networks.press('x')}
+            />
           )}
         </View>
         {contactsNote ? <Text style={styles.note}>{contactsNote}</Text> : null}
+        {networks.note ? <Text style={styles.note}>{networks.note}</Text> : null}
         <Text style={styles.section}>Crushed</Text>
         {crushedPrivate.length === 0 ? <Text style={styles.note}>None yet.</Text> : null}
         {crushedPrivate.map((item) => (

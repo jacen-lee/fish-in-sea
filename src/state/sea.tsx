@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Platform, type ImageSourcePropType } from 'react-native';
 import { Contact, ContactField, requestPermissionsAsync } from 'expo-contacts';
 import { profiles, type Gender, type Person } from '@/data/profiles';
@@ -98,12 +98,29 @@ export type Me = {
   radiusMiles: number;
 };
 
-export type LoginMethod = 'email' | 'google' | 'apple' | 'meta';
+export type LoginMethod = 'email' | 'google' | 'apple' | 'meta' | 'x';
+
+export type AccountSettings = {
+  email: string;
+  phone: string;
+  password: string;
+  notifyMatches: boolean;
+  notifySawMe: boolean;
+  notifyPlans: boolean;
+  paused: boolean;
+  discoverable: boolean;
+  hideFromContacts: boolean;
+  shareLocation: boolean;
+};
 
 type SeaValue = {
   loggedIn: boolean;
   loginMethod: LoginMethod | null;
-  logIn: (method: LoginMethod) => void;
+  logIn: (method: LoginMethod, identity?: { email?: string; password?: string }) => void;
+  account: AccountSettings;
+  updateAccount: (patch: Partial<AccountSettings>) => void;
+  logOut: () => void;
+  deleteAccount: () => void;
   me: Me;
   updateMe: (patch: Partial<Me>) => void;
   toggleTime: (slot: string) => void;
@@ -113,11 +130,11 @@ type SeaValue = {
   deviceContacts: DeviceContact[];
   contactsNote: string | null;
   contactsOn: boolean;
-  facebook: boolean;
-  instagram: boolean;
+  meta: boolean;
+  x: boolean;
   connectContacts: () => Promise<void>;
-  toggleFacebook: () => void;
-  toggleInstagram: () => void;
+  toggleMeta: () => void;
+  toggleX: () => void;
   crushIds: string[];
   noticedIds: string[];
   toggleCrush: (id: string, source?: 'open' | 'private') => void;
@@ -153,7 +170,7 @@ const emptyMe: Me = {
   meetAgeMin: '18',
   meetAgeMax: '45',
   gender: null,
-  showMe: ['Woman', 'Man'],
+  showMe: [],
   photo: require('../../assets/me/selfie.jpg'),
   selfieAt: '2026-12-15T18:12:00.000Z',
   photos: [
@@ -181,6 +198,31 @@ const emptyMe: Me = {
   longitude: -122.4102,
   radiusMiles: 10,
 };
+
+function starterAccount(): AccountSettings {
+  return {
+    email: '',
+    phone: '',
+    password: '',
+    notifyMatches: true,
+    notifySawMe: true,
+    notifyPlans: true,
+    paused: false,
+    discoverable: true,
+    hideFromContacts: false,
+    shareLocation: true,
+  };
+}
+
+function freshMe(): Me {
+  return {
+    ...emptyMe,
+    showMe: [...emptyMe.showMe],
+    photos: emptyMe.photos.map((photo) => ({ ...photo })),
+    types: emptyMe.types.map((entry) => ({ ...entry })),
+    availability: [...emptyMe.availability],
+  };
+}
 
 const exampleSightings: Sighting[] = [
   {
@@ -341,8 +383,12 @@ export function SeaProvider({ children }: { children: ReactNode }) {
   const [sightings, setSightings] = useState<Sighting[]>(exampleSightings);
   const [figures, setFigures] = useState<FigureCrush[]>(exampleFigures);
   const [dateWindows, setDateWindows] = useState<DateWindow[]>(starterWindows);
+  const [x, setX] = useState(true);
+  const [account, setAccount] = useState<AccountSettings>(starterAccount);
 
-  useEffect(() => {
+  const [checkedWindows, setCheckedWindows] = useState<DateWindow[] | null>(null);
+  if (checkedWindows !== dateWindows) {
+    setCheckedWindows(dateWindows);
     setBooked((current) => {
       const next = repairBooked(current, dateWindows, profiles);
       return sameBooked(current, next) ? current : next;
@@ -357,7 +403,7 @@ export function SeaProvider({ children }: { children: ReactNode }) {
       }
       return sameBooked(current, next) ? current : next;
     });
-  }, [dateWindows]);
+  }
 
   const myInterests = parseList(me.hobby);
 
@@ -386,7 +432,10 @@ export function SeaProvider({ children }: { children: ReactNode }) {
   }
 
   function networkOn(person: Person) {
-    return person.network === 'facebook' ? facebook : instagram;
+    if (person.network === 'facebook' || person.network === 'instagram') {
+      return facebook && instagram;
+    }
+    return x;
   }
 
   function reasonFor(person: Person): Plan['reason'] | null {
@@ -501,9 +550,57 @@ export function SeaProvider({ children }: { children: ReactNode }) {
   const value: SeaValue = {
     loggedIn,
     loginMethod,
-    logIn: (method) => {
+    logIn: (method, identity) => {
       setLoginMethod(method);
       setLoggedIn(true);
+      if (identity?.email || identity?.password) {
+        setAccount((current) => ({
+          ...current,
+          email: identity.email?.trim() || current.email,
+          password: identity.password ?? current.password,
+        }));
+      }
+    },
+    account,
+    updateAccount: (patch) => setAccount((current) => ({ ...current, ...patch })),
+    logOut: () => {
+      setLoginMethod(null);
+      setLoggedIn(false);
+    },
+    deleteAccount: () => {
+      setMe(freshMe());
+      setCrushIds(seedCrushIds);
+      setCrushFrom(Object.fromEntries(seedCrushIds.map((id) => [id, 'private'])));
+      setNoticedIds([]);
+      setAskedIds(['jonah', 'elise', 'priya']);
+      setConfirmedIds([
+        'mina',
+        'sasha',
+        'hana',
+        'mateo',
+        'river',
+        'june',
+        'sol',
+        'casper',
+        'nico',
+        'theo',
+        'miles',
+      ]);
+      setTimePick({});
+      setBooked(starterBooked());
+      setPending({});
+      setDeviceContacts(practiceContacts);
+      setContactsNote(null);
+      setContactsOn(true);
+      setFacebook(true);
+      setInstagram(true);
+      setX(true);
+      setSightings(exampleSightings);
+      setFigures(exampleFigures);
+      setDateWindows(starterWindows);
+      setAccount(starterAccount());
+      setLoginMethod(null);
+      setLoggedIn(false);
     },
     me,
     updateMe: (patch) => setMe((current) => ({ ...current, ...patch })),
@@ -526,8 +623,8 @@ export function SeaProvider({ children }: { children: ReactNode }) {
     deviceContacts,
     contactsNote,
     contactsOn,
-    facebook,
-    instagram,
+    meta: facebook && instagram,
+    x,
     connectContacts: async () => {
       if (Platform.OS === 'web') {
         setDeviceContacts(practiceContacts);
@@ -556,8 +653,11 @@ export function SeaProvider({ children }: { children: ReactNode }) {
         setContactsNote('Contacts could not be opened on this device.');
       }
     },
-    toggleFacebook: () => setFacebook((current) => !current),
-    toggleInstagram: () => setInstagram((current) => !current),
+    toggleMeta: () => {
+      setFacebook((current) => !current);
+      setInstagram((current) => !current);
+    },
+    toggleX: () => setX((current) => !current),
     crushIds,
     noticedIds,
     toggleCrush: (id, source = 'private') => {

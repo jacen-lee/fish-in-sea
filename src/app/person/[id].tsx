@@ -5,6 +5,7 @@ import { Glass } from '@/components/Glass';
 import { Screen } from '@/components/Screen';
 import { BackBar, BackHeader, Choice } from '@/components/ui';
 import { profiles, selfieAt } from '@/data/profiles';
+import { formatDistance, milesBetween } from '@/logic/meet';
 import { formatWhen } from '@/logic/time';
 import { useSea } from '@/state/sea';
 import { colors } from '@/theme';
@@ -12,7 +13,7 @@ import { colors } from '@/theme';
 export default function PersonScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
-  const { crushIds, toggleCrush } = useSea();
+  const { crushIds, toggleCrush, me } = useSea();
   const person = profiles.find((item) => item.id === id);
 
   if (!person) {
@@ -37,7 +38,8 @@ export default function PersonScreen() {
         <Image source={person.photo} style={styles.photo} />
         {selfieAt[person.id] ? <Text style={styles.when}>{formatWhen(selfieAt[person.id])}</Text> : null}
         <Text style={styles.age}>
-          {person.age} · {person.gender}
+          {person.age} · {person.gender} ·{' '}
+          {formatDistance(milesBetween(me, person))}
         </Text>
         {person.photos.length > 0 ? (
           <>
@@ -134,15 +136,6 @@ function Line({ label, value }: { label?: string; value: string }) {
     <View style={styles.line}>
       {label ? <Text style={styles.lineLabel}>{label}</Text> : null}
       <Text style={styles.lineValue}>{value}</Text>
-    </View>
-  );
-}
-
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.fact}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.value}>{value}</Text>
     </View>
   );
 }
@@ -246,26 +239,6 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
   lineValue: {
-    fontSize: 17,
-    lineHeight: 23,
-    color: colors.ink,
-  },
-  fact: {
-    marginTop: 10,
-    backgroundColor: colors.card,
-    borderRadius: 18,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  label: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    color: colors.muted,
-  },
-  value: {
-    marginTop: 4,
     fontSize: 17,
     lineHeight: 23,
     color: colors.ink,

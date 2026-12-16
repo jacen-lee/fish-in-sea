@@ -1,8 +1,9 @@
-import { useEffect, type ReactNode } from 'react';
-import { Stack, usePathname, useRouter } from 'expo-router';
+import { type ReactNode } from 'react';
+import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import WelcomeScreen from '@/app/index';
 import { SeaProvider, useSea } from '@/state/sea';
 import { colors } from '@/theme';
 
@@ -33,16 +34,17 @@ export default function RootLayout() {
 
 function LoginGate({ children }: { children: ReactNode }) {
   const { loggedIn } = useSea();
-  const pathname = usePathname();
-  const router = useRouter();
 
-  useEffect(() => {
-    if (!loggedIn && pathname !== '/') {
-      router.replace('/');
-    }
-  }, [loggedIn, pathname, router]);
-
-  return children;
+  return (
+    <View style={styles.gate}>
+      {children}
+      {loggedIn ? null : (
+        <View style={styles.loginCover}>
+          <WelcomeScreen />
+        </View>
+      )}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -55,6 +57,17 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     maxWidth: 440,
+    backgroundColor: colors.sea,
+  },
+  gate: {
+    flex: 1,
+  },
+  loginCover: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     backgroundColor: colors.sea,
   },
 });

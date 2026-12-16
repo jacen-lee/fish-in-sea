@@ -10,8 +10,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { BrandMark } from '@/components/BrandMark';
 import { Glass } from '@/components/Glass';
 import { Screen } from '@/components/Screen';
+import { authenticate } from '@/logic/providerAuth';
 import { useSea, type LoginMethod } from '@/state/sea';
 import { colors } from '@/theme';
 
@@ -19,18 +21,64 @@ const providers: { id: Exclude<LoginMethod, 'email'>; label: string }[] = [
   { id: 'google', label: 'Continue with Google' },
   { id: 'apple', label: 'Continue with Apple' },
   { id: 'meta', label: 'Continue with Meta' },
+  { id: 'x', label: 'Continue with X' },
 ];
 
 export default function WelcomeScreen() {
-  const { logIn } = useSea();
+  const { logIn, updateAccount, account, me, updateMe } = useSea();
+  const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<'login' | 'create'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
   const [note, setNote] = useState<string | null>(null);
+  const [forgot, setForgot] = useState(false);
+  const [findEmail, setFindEmail] = useState('');
+  const [nextPassword, setNextPassword] = useState('');
   const emailReady = /^\S+@\S+\.\S+$/.test(email.trim()) && password.length > 0;
 
-  function enter(method: LoginMethod) {
-    logIn(method);
-    router.replace('/connect?next=meet' as Href);
+  function saveFound() {
+    const target = findEmail.trim();
+    if (!/^\S+@\S+\.\S+$/.test(target) || nextPassword.length === 0) {
+      setNote('Use an email address and a new password.');
+      return;
+    }
+    updateAccount({ email: target, password: nextPassword });
+    setEmail(target);
+    setPassword(nextPassword);
+    setForgot(false);
+    setNote('New password saved. Log in with it.');
+  }
+
+  function enter(method: LoginMethod, identity?: { email?: string; password?: string }, practice?: string) {
+    logIn(method, identity);
+    const note = practice ? `&note=${encodeURIComponent(practice)}` : '';
+    router.replace(`/connect?next=meet${note}` as Href);
+  }
+
+  async function enterWithProvider(provider: Exclude<LoginMethod, 'email'>) {
+    if (busy) {
+      return;
+    }
+    setBusy(true);
+    setNote(null);
+    const result = await authenticate(provider);
+    setBusy(false);
+    if (result.status === 'cancelled') {
+      return;
+    }
+    if (result.status === 'error') {
+      setNote(result.message);
+      return;
+    }
+    if (result.status === 'ok') {
+      if (result.name && !(me.name ?? '').trim()) {
+        updateMe({ name: result.name });
+      }
+      enter(provider, result.email ? { email: result.email } : undefined);
+      return;
+    }
+    enter(provider, undefined, result.note);
   }
 
   function enterWithEmail() {
@@ -38,8 +86,26 @@ export default function WelcomeScreen() {
       setNote('Use an email address and a password.');
       return;
     }
+    const sameEmail = account.email.trim().toLowerCase() === email.trim().toLowerCase();
+    if (account.password.length > 0 && sameEmail && account.password !== password) {
+      setNote('That password does not match this account.');
+      return;
+    }
     setNote(null);
-    enter('email');
+    enter('email', { email: email.trim(), password });
+  }
+
+  function createAccount() {
+    if (!emailReady) {
+      setNote('Use an email address and a password.');
+      return;
+    }
+    if (password !== confirm) {
+      setNote('Those passwords do not match.');
+      return;
+    }
+    setNote(null);
+    enter('email', { email: email.trim(), password });
   }
 
   return (
@@ -53,9 +119,8 @@ export default function WelcomeScreen() {
           <View style={styles.mark}>
             <Text style={styles.markLetter}>F</Text>
           </View>
-          <Text style={styles.kicker}>Log in</Text>
+          <Text style={styles.kicker}>{mode === 'create' ? 'Create an account' : 'Log in'}</Text>
           <Text style={styles.title}>Fish in Sea</Text>
-          <Text style={styles.lead}>Log in before you enter.</Text>
 
           <Text style={styles.label}>Email</Text>
           <TextInput
@@ -82,13 +147,86 @@ export default function WelcomeScreen() {
             textContentType="password"
             style={styles.input}
           />
+          {mode === 'create' ? (
+            <>
+              <Text style={styles.label}>Confirm password</Text>
+              <TextInput
+                value={confirm}
+                onChangeText={setConfirm}
+                autoCapitalize="none"
+                secureTextEntry
+                placeholder="Confirm password"
+                placeholderTextColor="#8AA0A4"
+                textContentType="newPassword"
+                style={styles.input}
+              />
+            </>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setForgot((open) => !open);
+                setFindEmail(email);
+                setNote(null);
+              }}
+              style={({ pressed }) => [styles.find, pressed && styles.pressed]}
+            >
+              <Text style={styles.findLabel}>Forgot my password</Text>
+            </Pressable>
+          )}
+          {forgot ? (
+            <View>
+              <Text style={styles.label}>Email on the account</Text>
+              <TextInput
+                value={findEmail}
+                onChangeText={setFindEmail}
+                autoCapitalize="none"
+                autoComplete="email"
+                autoCorrect={false}
+                keyboardType="email-address"
+                placeholder="you@email.com"
+                placeholderTextColor="#8AA0A4"
+                style={styles.input}
+              />
+              <Text style={styles.label}>New password</Text>
+              <TextInput
+                value={nextPassword}
+                onChangeText={setNextPassword}
+                autoCapitalize="none"
+                secureTextEntry
+                placeholder="New password"
+                placeholderTextColor="#8AA0A4"
+                style={styles.input}
+              />
+              <Pressable
+                accessibilityRole="button"
+                onPress={saveFound}
+                style={({ pressed }) => [styles.savePassword, pressed && styles.pressed]}
+              >
+                <Text style={styles.savePasswordLabel}>Save password</Text>
+              </Pressable>
+            </View>
+          ) : null}
           {note ? <Text style={styles.note}>{note}</Text> : null}
           <Pressable
             accessibilityRole="button"
-            onPress={enterWithEmail}
+            onPress={mode === 'create' ? createAccount : enterWithEmail}
             style={({ pressed }) => [styles.emailButton, pressed && styles.pressed]}
           >
-            <Text style={styles.emailLabel}>Log in with email</Text>
+            <Text style={styles.emailLabel}>{mode === 'create' ? 'Create account' : 'Log in with email'}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setMode((current) => (current === 'login' ? 'create' : 'login'));
+              setForgot(false);
+              setNote(null);
+            }}
+            style={({ pressed }) => [styles.find, pressed && styles.pressed]}
+          >
+            <Text style={styles.findLabel}>
+              {mode === 'create' ? 'Log in' : 'Create an account'}
+            </Text>
           </Pressable>
 
           <Text style={styles.or}>or</Text>
@@ -96,11 +234,14 @@ export default function WelcomeScreen() {
             <Pressable
               key={provider.id}
               accessibilityRole="button"
-              onPress={() => enter(provider.id)}
+              onPress={() => void enterWithProvider(provider.id)}
               style={({ pressed }) => [pressed && styles.pressed]}
             >
               <Glass style={styles.provider}>
-                <Text style={styles.providerLabel}>{provider.label}</Text>
+                <View style={styles.providerRow}>
+                  <BrandMark name={provider.id} size={22} />
+                  <Text style={styles.providerLabel}>{provider.label}</Text>
+                </View>
               </Glass>
             </Pressable>
           ))}
@@ -144,17 +285,11 @@ const styles = StyleSheet.create({
   },
   title: {
     marginTop: 8,
+    marginBottom: 8,
     fontSize: 40,
     lineHeight: 44,
     fontWeight: '700',
     color: colors.foam,
-  },
-  lead: {
-    marginTop: 10,
-    marginBottom: 8,
-    fontSize: 17,
-    lineHeight: 24,
-    color: colors.mist,
   },
   label: {
     marginTop: 16,
@@ -172,6 +307,31 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingHorizontal: 16,
     fontSize: 17,
+  },
+  find: {
+    alignSelf: 'flex-start',
+    marginTop: 8,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  findLabel: {
+    color: colors.coral,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  savePassword: {
+    marginTop: 14,
+    minHeight: 48,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderColor: colors.coral,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  savePasswordLabel: {
+    color: colors.foam,
+    fontSize: 16,
+    fontWeight: '700',
   },
   note: {
     marginTop: 10,
@@ -206,6 +366,11 @@ const styles = StyleSheet.create({
     minHeight: 56,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  providerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   providerLabel: {
     color: colors.ink,

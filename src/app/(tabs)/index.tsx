@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { Glass } from '@/components/Glass';
@@ -11,7 +11,7 @@ const radiusMin = 1;
 const radiusMax = 50;
 
 export default function HomeScreen() {
-  const { me, updateMe, people, crushIds, crushMatch } = useSea();
+  const { me, updateMe, people, crushIds, crushMatch, account } = useSea();
   const here = { latitude: me.latitude, longitude: me.longitude };
   const shown = people
     .filter((person) => {
@@ -31,14 +31,24 @@ export default function HomeScreen() {
           Within {me.radiusMiles === 1 ? '1 mile' : `${me.radiusMiles} miles`}
         </Text>
         <RadiusSlide miles={me.radiusMiles} onChange={(radiusMiles) => updateMe({ radiusMiles })} />
-        {shown.length === 0 ? (
+        {account.paused || !account.discoverable || !account.shareLocation ? (
+          <Text style={styles.empty}>
+            {account.paused
+              ? 'Your account is paused.'
+              : !account.discoverable
+                ? 'Spark is off in Account.'
+                : 'Location is off in Account.'}
+          </Text>
+        ) : shown.length === 0 ? (
           <Text style={styles.empty}>
             {me.showMe.length === 0
               ? 'Pick Women or Men on My Profile.'
               : `No one within ${me.radiusMiles === 1 ? '1 mile' : `${me.radiusMiles} miles`}.`}
           </Text>
         ) : null}
-        {shown.map((person) => (
+        {account.paused || !account.discoverable || !account.shareLocation
+          ? null
+          : shown.map((person) => (
           <Pressable
             key={person.id}
             accessibilityRole="button"
@@ -61,35 +71,50 @@ export default function HomeScreen() {
   );
 }
 
-function RadiusSlide({ miles, onChange }: { miles: number; onChange: (miles: number) => void }) {
-  const widthRef = useRef(0);
-  const drag = useRef({ local: 0, page: 0 });
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+function createSlide() {
+  let width = 0;
+  let drag = { local: 0, page: 0 };
+  let change: (miles: number) => void = () => {};
 
   function setFromLocal(localX: number) {
-    const width = widthRef.current;
     if (width <= 0) {
       return;
     }
     const ratio = Math.min(1, Math.max(0, localX / width));
-    onChangeRef.current(Math.round(radiusMin + ratio * (radiusMax - radiusMin)));
+    change(Math.round(radiusMin + ratio * (radiusMax - radiusMin)));
   }
 
-  const pan = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (event) => {
-        drag.current = { local: event.nativeEvent.locationX, page: event.nativeEvent.pageX };
-        setFromLocal(event.nativeEvent.locationX);
-      },
-      onPanResponderMove: (event) => {
-        setFromLocal(drag.current.local + (event.nativeEvent.pageX - drag.current.page));
-      },
-    }),
-  ).current;
+  const pan = PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: (event) => {
+      drag = { local: event.nativeEvent.locationX, page: event.nativeEvent.pageX };
+      setFromLocal(event.nativeEvent.locationX);
+    },
+    onPanResponderMove: (event) => {
+      setFromLocal(drag.local + (event.nativeEvent.pageX - drag.page));
+    },
+  });
+
+  return {
+    pan,
+    setWidth: (next: number) => {
+      width = next;
+    },
+    setOnChange: (next: (miles: number) => void) => {
+      change = next;
+    },
+  };
+}
+
+function RadiusSlide({ miles, onChange }: { miles: number; onChange: (miles: number) => void }) {
+  const [slide] = useState(createSlide);
+  const pan = slide.pan;
+
+  useEffect(() => {
+    slide.setOnChange(onChange);
+  });
 
   const ratio = (Math.min(radiusMax, Math.max(radiusMin, miles)) - radiusMin) / (radiusMax - radiusMin);
 
@@ -109,7 +134,7 @@ function RadiusSlide({ miles, onChange }: { miles: number; onChange: (miles: num
           }
         }}
         onLayout={(event) => {
-          widthRef.current = event.nativeEvent.layout.width;
+          slide.setWidth(event.nativeEvent.layout.width);
         }}
         style={styles.slide}
         {...pan.panHandlers}

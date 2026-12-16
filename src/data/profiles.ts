@@ -33,7 +33,7 @@ export type Person = {
   age: number;
   gender: Gender;
   interestedIn: Gender[];
-  network: 'facebook' | 'instagram';
+  network: 'facebook' | 'instagram' | 'x';
   place: string;
   city: string;
   latitude: number;
@@ -900,7 +900,7 @@ export const profiles: Person[] = [
     age: 27,
     gender: 'Woman',
     interestedIn: ['Man', 'Woman'],
-    network: 'instagram',
+    network: 'x',
     place: 'Salt Market',
     city: 'Seattle',
     latitude: 37.8155,
@@ -934,7 +934,7 @@ export const profiles: Person[] = [
     age: 24,
     gender: 'Woman',
     interestedIn: ['Man', 'Woman'],
-    network: 'instagram',
+    network: 'x',
     place: 'Blue Dock',
     city: 'Seattle',
     latitude: 38.1284,
@@ -968,7 +968,7 @@ export const profiles: Person[] = [
     age: 29,
     gender: 'Man',
     interestedIn: ['Woman', 'Man'],
-    network: 'facebook',
+    network: 'x',
     place: 'Harbor Steps',
     city: 'Seattle',
     latitude: 37.2742,
@@ -1002,7 +1002,7 @@ export const profiles: Person[] = [
     age: 32,
     gender: 'Man',
     interestedIn: ['Woman'],
-    network: 'facebook',
+    network: 'x',
     place: 'Green Pier',
     city: 'Seattle',
     latitude: 38.2881,

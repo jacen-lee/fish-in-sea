@@ -35,7 +35,7 @@ export default function MeetScreen() {
     me.datingGoal.trim().length > 0;
   const ready = me.photo != null && aboutReady && me.showMe.length > 0 && me.gender != null;
   const blocked = !me.photo
-    ? 'Add a profile picture'
+    ? 'Add a profile photo'
     : !aboutReady
       ? 'Fill in About'
       : me.showMe.length === 0
@@ -114,10 +114,10 @@ export default function MeetScreen() {
 
           <Glass style={styles.card}>
             <Text style={styles.cardTitle}>Photos</Text>
-            <Text style={styles.hint}>Add a profile picture, then any other photos with a short description.</Text>
+            <Text style={styles.hint}>Add a profile photo, then any other photos with a short description.</Text>
             {me.photo ? <Image source={photoSource(me.photo)} style={styles.profile} /> : null}
             <Choice
-              label={picking ? 'Opening photos' : me.photo ? 'Change profile picture' : 'Add profile picture'}
+              label={picking ? 'Opening photos' : me.photo ? 'Change profile photo' : 'Add profile photo'}
               selected={false}
               onPress={() => void pickProfile()}
             />

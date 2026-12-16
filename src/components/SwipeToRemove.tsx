@@ -1,15 +1,14 @@
-import { useRef, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/theme';
 
 const reveal = 112;
 
-export function SwipeToRemove({ children, onRemove }: { children: ReactNode; onRemove: () => void }) {
-  const translate = useRef(new Animated.Value(0)).current;
-  const open = useRef(false);
+function createSwipe(translate: Animated.Value) {
+  let open = false;
 
   function snap(next: boolean) {
-    open.current = next;
+    open = next;
     Animated.spring(translate, {
       toValue: next ? -reveal : 0,
       useNativeDriver: true,
@@ -18,22 +17,25 @@ export function SwipeToRemove({ children, onRemove }: { children: ReactNode; onR
     }).start();
   }
 
-  const pan = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, gesture) =>
-        Math.abs(gesture.dx) > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.2,
-      onPanResponderMove: (_, gesture) => {
-        const base = open.current ? -reveal : 0;
-        translate.setValue(Math.min(0, Math.max(-reveal, base + gesture.dx)));
-      },
-      onPanResponderRelease: (_, gesture) => {
-        const base = open.current ? -reveal : 0;
-        snap(base + gesture.dx < -reveal / 2);
-      },
-      onPanResponderTerminate: () => snap(open.current),
-      onPanResponderTerminationRequest: () => !open.current,
-    }),
-  ).current;
+  return PanResponder.create({
+    onMoveShouldSetPanResponder: (_, gesture) =>
+      Math.abs(gesture.dx) > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.2,
+    onPanResponderMove: (_, gesture) => {
+      const base = open ? -reveal : 0;
+      translate.setValue(Math.min(0, Math.max(-reveal, base + gesture.dx)));
+    },
+    onPanResponderRelease: (_, gesture) => {
+      const base = open ? -reveal : 0;
+      snap(base + gesture.dx < -reveal / 2);
+    },
+    onPanResponderTerminate: () => snap(open),
+    onPanResponderTerminationRequest: () => !open,
+  });
+}
+
+export function SwipeToRemove({ children, onRemove }: { children: ReactNode; onRemove: () => void }) {
+  const [translate] = useState(() => new Animated.Value(0));
+  const [pan] = useState(() => createSwipe(translate));
 
   const revealOpacity = translate.interpolate({
     inputRange: [-reveal, -40, 0],
