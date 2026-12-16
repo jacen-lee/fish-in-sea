@@ -2,14 +2,28 @@ import { type ReactNode } from 'react';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Glass } from '@/components/Glass';
-import { colors } from '@/theme';
+import { Icon } from '@/components/Icon';
+import { PressableScale } from '@/components/Motion';
+import { colors, radius, space, type } from '@/theme';
 
 export function BackBar({ right }: { right?: ReactNode }) {
   return (
     <View style={styles.backBar}>
-      <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12} style={styles.backHit}>
-        <Text style={styles.back}>Back</Text>
-      </Pressable>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel="Back"
+        onPress={() => router.back()}
+        hitSlop={8}
+        scaleTo={0.94}
+        style={styles.backHit}
+      >
+        <Glass tint={colors.sea} scheme="dark" clear style={styles.backPill}>
+          <View style={styles.backFlip}>
+            <Icon name="chevron" size={18} color={colors.coral} />
+          </View>
+          <Text style={styles.back}>Back</Text>
+        </Glass>
+      </PressableScale>
       {right}
     </View>
   );
@@ -78,33 +92,42 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 8,
+    paddingHorizontal: space.xl,
+    paddingTop: space.md,
+    paddingBottom: space.md,
     backgroundColor: colors.sea,
   },
   backHit: {
     alignSelf: 'flex-start',
-    minHeight: 44,
-    justifyContent: 'center',
+  },
+  backPill: {
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingLeft: space.sm,
+    paddingRight: space.lg,
+    borderRadius: radius.pill,
+  },
+  backFlip: {
+    transform: [{ rotate: '180deg' }],
   },
   header: {
-    paddingBottom: 12,
+    paddingBottom: space.md,
   },
   back: {
+    ...type.label,
     color: colors.coral,
-    fontSize: 16,
-    fontWeight: '700',
   },
   headerTitle: {
-    fontSize: 32,
-    fontWeight: '700',
+    ...type.display,
     color: colors.foam,
   },
   choice: {
     minHeight: 44,
     borderRadius: 999,
     borderWidth: 1.5,
-    borderColor: '#C9D5D2',
+    borderColor: colors.border,
     paddingHorizontal: 14,
     alignItems: 'center',
     justifyContent: 'center',

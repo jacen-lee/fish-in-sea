@@ -17,7 +17,7 @@ import { Glass } from '@/components/Glass';
 import { Screen } from '@/components/Screen';
 import { Choice } from '@/components/ui';
 import { useSea } from '@/state/sea';
-import { colors } from '@/theme';
+import { colors, radius, space } from '@/theme';
 import { photoSource } from '@/logic/photo';
 
 const datingGoals = ['A relationship', 'Something casual', 'New friends', 'Not sure yet'];
@@ -275,9 +275,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   page: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 28,
+    paddingHorizontal: space.xl,
+    paddingTop: space.lg,
+    paddingBottom: space.xxl,
   },
   title: {
     fontSize: 34,
@@ -286,8 +286,8 @@ const styles = StyleSheet.create({
     color: colors.foam,
   },
   lead: {
-    marginTop: 8,
-    marginBottom: 8,
+    marginTop: space.sm,
+    marginBottom: space.sm,
     fontSize: 16,
     lineHeight: 23,
     color: colors.mist,
@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
   card: {
     marginTop: 14,
     borderRadius: 24,
-    padding: 16,
+    padding: space.lg,
   },
   cardTitle: {
     fontSize: 13,
@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
   },
   hint: {
     marginTop: 6,
-    marginBottom: 12,
+    marginBottom: space.md,
     fontSize: 15,
     lineHeight: 21,
     color: colors.muted,
@@ -315,7 +315,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 280,
     borderRadius: 20,
-    marginBottom: 12,
+    marginBottom: space.md,
   },
   extra: {
     marginTop: 14,
@@ -323,13 +323,13 @@ const styles = StyleSheet.create({
   extraPhoto: {
     width: '100%',
     height: 180,
-    borderRadius: 18,
+    borderRadius: radius.md,
   },
   field: {
-    marginTop: 12,
+    marginTop: space.md,
   },
   fieldLabel: {
-    marginTop: 12,
+    marginTop: space.md,
     marginBottom: 6,
     fontSize: 12,
     fontWeight: '700',
@@ -361,10 +361,10 @@ const styles = StyleSheet.create({
   goals: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: space.sm,
   },
   note: {
-    marginTop: 8,
+    marginTop: space.sm,
     fontSize: 14,
     lineHeight: 20,
     color: colors.coral,
@@ -372,7 +372,7 @@ const styles = StyleSheet.create({
   button: {
     marginTop: 22,
     backgroundColor: colors.coral,
-    borderRadius: 28,
+    borderRadius: radius.xl,
     minHeight: 56,
     alignItems: 'center',
     justifyContent: 'center',

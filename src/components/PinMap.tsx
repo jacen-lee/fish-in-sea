@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, PanResponder, StyleSheet, Text, View } from 'react-native';
 import * as Location from 'expo-location';
+import { colors } from '@/theme';
 
 const tileSize = 256;
 const tileUrl = process.env.EXPO_PUBLIC_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -197,7 +198,7 @@ const styles = StyleSheet.create({
   map: {
     overflow: 'hidden',
     borderRadius: 18,
-    backgroundColor: '#D5E2DE',
+    backgroundColor: colors.line,
   },
   tile: {
     position: 'absolute',
@@ -214,7 +215,7 @@ const styles = StyleSheet.create({
   },
   creditLabel: {
     fontSize: 9,
-    color: '#12282E',
+    color: colors.ink,
   },
   pin: {
     position: 'absolute',
@@ -225,13 +226,13 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: '#E36A4F',
+    backgroundColor: colors.coral,
     borderWidth: 2,
-    borderColor: '#F4EFE4',
+    borderColor: colors.card,
   },
   pinStem: {
     width: 2,
     height: 10,
-    backgroundColor: '#E36A4F',
+    backgroundColor: colors.coral,
   },
 });

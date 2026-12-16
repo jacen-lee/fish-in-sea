@@ -156,11 +156,12 @@ const styles = StyleSheet.create({
   practice: {
     ...type.caption,
     paddingHorizontal: space.xl,
-    paddingBottom: space.sm,
+    paddingBottom: space.md,
     color: colors.mist,
   },
   messages: {
     flexGrow: 1,
+    paddingTop: space.sm,
     paddingHorizontal: space.xl,
     paddingBottom: space.md,
     gap: space.sm,

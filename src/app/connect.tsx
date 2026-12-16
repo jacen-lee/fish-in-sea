@@ -6,7 +6,7 @@ import { Glass } from '@/components/Glass';
 import { Screen } from '@/components/Screen';
 import { useNetworks } from '@/logic/useNetworks';
 import { useSea } from '@/state/sea';
-import { colors } from '@/theme';
+import { colors, radius, space, type } from '@/theme';
 
 export default function ConnectScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
@@ -101,21 +101,21 @@ const styles = StyleSheet.create({
     lineHeight: 40,
     fontWeight: '700',
     color: colors.foam,
-    marginBottom: 8,
+    marginBottom: space.sm,
   },
   row: {
-    marginTop: 16,
-    borderRadius: 18,
-    padding: 16,
+    marginTop: space.lg,
+    borderRadius: radius.md,
+    padding: space.lg,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: space.md,
   },
   identity: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: space.md,
     flex: 1,
   },
   rowLabel: {
@@ -125,9 +125,9 @@ const styles = StyleSheet.create({
   },
   link: {
     minHeight: 44,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     borderWidth: 1.5,
-    borderColor: '#C9D5D2',
+    borderColor: colors.border,
     paddingHorizontal: 14,
     alignItems: 'center',
     justifyContent: 'center',
@@ -145,23 +145,22 @@ const styles = StyleSheet.create({
     color: colors.foam,
   },
   note: {
-    marginTop: 12,
+    marginTop: space.md,
     fontSize: 14,
     lineHeight: 20,
     color: colors.mist,
   },
   settingsLink: {
-    marginTop: 8,
+    marginTop: space.sm,
     minHeight: 44,
-    fontSize: 15,
-    fontWeight: '700',
+    ...type.label,
     color: colors.coral,
   },
   noteRow: {
-    marginTop: 12,
+    marginTop: space.md,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: space.md,
   },
   noteFlex: {
     flex: 1,
@@ -182,9 +181,9 @@ const styles = StyleSheet.create({
     fontWeight: '400',
   },
   button: {
-    marginTop: 28,
+    marginTop: space.xxl,
     backgroundColor: colors.coral,
-    borderRadius: 28,
+    borderRadius: radius.xl,
     minHeight: 56,
     alignItems: 'center',
     justifyContent: 'center',

@@ -27,7 +27,7 @@ import { profiles, type Person } from '@/data/profiles';
 import { findPeople, type FoundPerson } from '@/logic/findPerson';
 import { useNetworks } from '@/logic/useNetworks';
 import { useSea, type FigureCrush } from '@/state/sea';
-import { colors } from '@/theme';
+import { colors, radius, space, type } from '@/theme';
 
 export default function PeopleIKnowScreen() {
   const {
@@ -463,7 +463,7 @@ function NameRow({
       onPress={onPress}
       style={({ pressed }) => pressed && styles.pressed}
     >
-      <Glass tint={marked ? '#F8E7E1' : colors.card} style={styles.card}>
+      <Glass tint={marked ? colors.blush : colors.card} style={styles.card}>
         <Check marked={marked} />
         {photo ? (
           <Image source={photo} style={styles.avatar} />
@@ -501,7 +501,7 @@ function CrushRow({
       onPress={onPress}
       style={({ pressed }) => pressed && styles.pressed}
     >
-      <Glass tint={marked ? '#F8E7E1' : colors.card} style={styles.card}>
+      <Glass tint={marked ? colors.blush : colors.card} style={styles.card}>
       <Check marked={marked} />
       <Image source={person.photo} style={styles.avatar} />
       <View style={styles.copy}>
@@ -531,33 +531,31 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   page: {
-    paddingHorizontal: 20,
+    paddingHorizontal: space.xl,
     paddingBottom: 32,
   },
   titleBar: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
+    paddingHorizontal: space.xl,
+    paddingTop: space.sm,
     backgroundColor: colors.sea,
   },
   title: {
-    marginTop: 4,
-    fontSize: 32,
-    fontWeight: '700',
+    marginTop: space.xs,
+    ...type.display,
     color: colors.foam,
   },
   section: {
     marginTop: 22,
-    marginBottom: 16,
-    fontSize: 20,
-    fontWeight: '700',
+    marginBottom: space.lg,
+    ...type.heading,
     color: colors.foam,
   },
   sectionRow: {
     marginTop: 22,
-    marginBottom: 8,
+    marginBottom: space.sm,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: space.md,
   },
   sectionInRow: {
     flex: 1,
@@ -575,16 +573,16 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     minHeight: 48,
-    marginBottom: 8,
+    marginBottom: space.sm,
     backgroundColor: colors.card,
     color: colors.ink,
     borderRadius: 16,
-    paddingHorizontal: 16,
+    paddingHorizontal: space.lg,
     fontSize: 17,
   },
   group: {
-    marginTop: 16,
-    marginBottom: 8,
+    marginTop: space.lg,
+    marginBottom: space.sm,
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.8,
@@ -592,14 +590,14 @@ const styles = StyleSheet.create({
     color: colors.mist,
   },
   note: {
-    marginTop: 8,
-    marginBottom: 8,
+    marginTop: space.sm,
+    marginBottom: space.sm,
     fontSize: 15,
     color: colors.mist,
   },
   label: {
     marginTop: 14,
-    marginBottom: 8,
+    marginBottom: space.sm,
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.8,
@@ -611,18 +609,18 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     color: colors.ink,
     borderRadius: 16,
-    paddingHorizontal: 16,
+    paddingHorizontal: space.lg,
     fontSize: 17,
   },
   confirm: {
-    marginHorizontal: 20,
-    marginBottom: 12,
+    marginHorizontal: space.xl,
+    marginBottom: space.md,
     minHeight: 56,
-    borderRadius: 28,
+    borderRadius: radius.xl,
     backgroundColor: colors.coral,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: space.lg,
   },
   confirmLabel: {
     color: colors.foam,
@@ -633,13 +631,13 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: space.sm,
     marginTop: 14,
   },
   addConfirm: {
     minHeight: 44,
     paddingHorizontal: 18,
-    borderRadius: 12,
+    borderRadius: radius.sm,
     backgroundColor: colors.coral,
     alignItems: 'center',
     justifyContent: 'center',
@@ -649,40 +647,39 @@ const styles = StyleSheet.create({
   },
   addConfirmLabel: {
     color: colors.foam,
-    fontSize: 15,
-    fontWeight: '700',
+    ...type.label,
   },
   connect: {
-    marginBottom: 8,
+    marginBottom: space.sm,
   },
   preview: {
     width: 72,
     height: 72,
     borderRadius: 16,
-    marginTop: 12,
+    marginTop: space.md,
   },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    borderRadius: 18,
+    gap: space.md,
+    borderRadius: radius.md,
     padding: 14,
     marginBottom: 10,
   },
   cardOn: {
-    backgroundColor: '#F8E7E1',
+    backgroundColor: colors.blush,
   },
   match: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: space.md,
     backgroundColor: colors.card,
-    borderRadius: 18,
+    borderRadius: radius.md,
     padding: 14,
     marginTop: 10,
   },
   matchOn: {
-    backgroundColor: '#F8E7E1',
+    backgroundColor: colors.blush,
   },
   pressed: {
     opacity: 0.86,
@@ -692,7 +689,7 @@ const styles = StyleSheet.create({
     height: 26,
     borderRadius: 13,
     borderWidth: 1.5,
-    borderColor: '#C9D5D2',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -708,7 +705,7 @@ const styles = StyleSheet.create({
   avatar: {
     width: 72,
     height: 72,
-    borderRadius: 18,
+    borderRadius: radius.md,
   },
   letter: {
     width: 52,
@@ -725,7 +722,7 @@ const styles = StyleSheet.create({
   },
   copy: {
     flex: 1,
-    gap: 4,
+    gap: space.xs,
   },
   name: {
     fontSize: 17,

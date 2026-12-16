@@ -9,7 +9,7 @@ import {
   theirOpenings,
   type MeetDay,
 } from '@/logic/meet';
-import { colors } from '@/theme';
+import { colors, radius, space } from '@/theme';
 
 export function PickMeetTime({
   slots,
@@ -88,11 +88,11 @@ export function PickMeetTime({
 
 const styles = StyleSheet.create({
   wrap: {
-    marginTop: 12,
+    marginTop: space.md,
   },
   label: {
-    marginTop: 8,
-    marginBottom: 8,
+    marginTop: space.sm,
+    marginBottom: space.sm,
     fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.8,
@@ -102,12 +102,12 @@ const styles = StyleSheet.create({
   pills: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: space.sm,
   },
   blocked: {
-    borderRadius: 999,
+    borderRadius: radius.pill,
     borderWidth: 1.5,
-    borderColor: '#C9D5D2',
+    borderColor: colors.border,
     paddingHorizontal: 14,
     paddingVertical: 10,
     opacity: 0.4,
@@ -119,14 +119,14 @@ const styles = StyleSheet.create({
     textDecorationLine: 'line-through',
   },
   match: {
-    marginTop: 12,
+    marginTop: space.md,
     minHeight: 48,
     borderRadius: 24,
     backgroundColor: colors.coral,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
   },
   matchLabel: {
     color: colors.foam,

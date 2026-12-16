@@ -26,7 +26,7 @@ import { formatWhen } from '@/logic/time';
 import { useNetworks } from '@/logic/useNetworks';
 import { formatWindow, meetDays, toMinutes, type DateWindow, type MeetDay } from '@/logic/meet';
 import { useSea } from '@/state/sea';
-import { colors } from '@/theme';
+import { colors, radius, space, type } from '@/theme';
 import { photoSource } from '@/logic/photo';
 
 const datingGoals = ['A relationship', 'Something casual', 'New friends', 'Not sure yet'];
@@ -871,7 +871,7 @@ function SettingSwitch({
         value={on}
         onValueChange={onChange}
         pointerEvents="none"
-        trackColor={{ false: '#C9D5D2', true: colors.coral }}
+        trackColor={{ false: colors.border, true: colors.coral }}
         thumbColor={colors.foam}
       />
     </Pressable>
@@ -1165,19 +1165,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   page: {
-    paddingHorizontal: 20,
+    paddingHorizontal: space.xl,
     paddingBottom: 40,
   },
   account: {
-    marginTop: 8,
-    gap: 12,
+    marginTop: space.sm,
+    gap: space.md,
   },
   setting: {
     marginTop: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: space.md,
   },
   settingCopy: {
     flex: 1,
@@ -1195,16 +1195,16 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
   connectRow: {
-    marginTop: 12,
+    marginTop: space.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: space.md,
   },
   connectIdentity: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: space.md,
     flex: 1,
   },
   connectLabel: {
@@ -1214,9 +1214,9 @@ const styles = StyleSheet.create({
   },
   connect: {
     minHeight: 44,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     borderWidth: 1.5,
-    borderColor: '#C9D5D2',
+    borderColor: colors.border,
     paddingHorizontal: 14,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1292,7 +1292,7 @@ const styles = StyleSheet.create({
   navEnd: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: space.sm,
   },
   navDetail: {
     fontSize: 15,
@@ -1300,8 +1300,8 @@ const styles = StyleSheet.create({
   },
   photoTools: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 8,
+    gap: space.sm,
+    marginTop: space.sm,
   },
   photoTool: {
     width: 40,
@@ -1316,7 +1316,7 @@ const styles = StyleSheet.create({
     opacity: 0.35,
   },
   promptBlock: {
-    marginTop: 12,
+    marginTop: space.md,
   },
   promptQuestion: {
     fontSize: 13,
@@ -1331,7 +1331,7 @@ const styles = StyleSheet.create({
     color: colors.coral,
   },
   promptAnswer: {
-    marginTop: 4,
+    marginTop: space.xs,
     fontSize: 17,
     lineHeight: 23,
     color: colors.ink,
@@ -1346,8 +1346,7 @@ const styles = StyleSheet.create({
   settingsLink: {
     minHeight: 44,
     paddingTop: 10,
-    fontSize: 15,
-    fontWeight: '700',
+    ...type.label,
     color: colors.coral,
   },
   logOutLabel: {
@@ -1366,7 +1365,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   deleteConfirm: {
-    gap: 12,
+    gap: space.md,
   },
   deleteCopy: {
     color: colors.mist,
@@ -1388,8 +1387,7 @@ const styles = StyleSheet.create({
   },
   deleteCancelLabel: {
     color: colors.foam,
-    fontSize: 15,
-    fontWeight: '700',
+    ...type.label,
   },
   deleteNow: {
     flex: 1,
@@ -1401,12 +1399,11 @@ const styles = StyleSheet.create({
   },
   deleteNowLabel: {
     color: colors.foam,
-    fontSize: 15,
-    fontWeight: '700',
+    ...type.label,
   },
   titleBar: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
+    paddingHorizontal: space.xl,
+    paddingTop: space.sm,
     backgroundColor: colors.sea,
   },
   kicker: {
@@ -1419,13 +1416,12 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: space.md,
   },
   title: {
     flex: 1,
-    marginTop: 4,
-    fontSize: 32,
-    fontWeight: '700',
+    marginTop: space.xs,
+    ...type.display,
     color: colors.foam,
   },
   edit: {
@@ -1444,8 +1440,8 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   portrait: {
-    marginTop: 8,
-    borderRadius: 28,
+    marginTop: space.sm,
+    borderRadius: radius.xl,
     overflow: 'hidden',
   },
   profile: {
@@ -1453,9 +1449,9 @@ const styles = StyleSheet.create({
     height: 420,
   },
   portraitFoot: {
-    paddingHorizontal: 16,
+    paddingHorizontal: space.lg,
     paddingTop: 14,
-    paddingBottom: 16,
+    paddingBottom: space.lg,
     gap: 6,
   },
   portraitWhen: {
@@ -1473,15 +1469,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   panel: {
-    marginTop: 12,
+    marginTop: space.md,
     borderRadius: 24,
-    padding: 16,
+    padding: space.lg,
   },
   panelFill: {
     flex: 1,
   },
   panelTitle: {
-    marginBottom: 4,
+    marginBottom: space.xs,
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.8,
@@ -1489,8 +1485,8 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
   panelHint: {
-    marginTop: 4,
-    marginBottom: 12,
+    marginTop: space.xs,
+    marginBottom: space.md,
     fontSize: 14,
     lineHeight: 20,
     color: colors.muted,
@@ -1498,12 +1494,12 @@ const styles = StyleSheet.create({
   pair: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 16,
+    gap: space.lg,
   },
   sideBySide: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    gap: 12,
+    gap: space.md,
   },
   pairNext: {
     marginTop: 18,
@@ -1515,10 +1511,10 @@ const styles = StyleSheet.create({
   pills: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: space.sm,
   },
   line: {
-    marginTop: 12,
+    marginTop: space.md,
   },
   lineFlush: {
     marginTop: 0,
@@ -1555,36 +1551,36 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
   photoCard: {
-    marginTop: 12,
-    marginBottom: 4,
+    marginTop: space.md,
+    marginBottom: space.xs,
   },
   photoImage: {
     width: '100%',
     height: 220,
-    borderRadius: 18,
+    borderRadius: radius.md,
   },
   caption: {
-    marginTop: 8,
+    marginTop: space.sm,
     backgroundColor: colors.foam,
     color: colors.ink,
     borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: space.md,
     fontSize: 16,
   },
   note: {
-    marginTop: 8,
-    marginBottom: 8,
+    marginTop: space.sm,
+    marginBottom: space.sm,
     fontSize: 15,
     lineHeight: 21,
     color: colors.mist,
   },
   field: {
-    marginTop: 16,
+    marginTop: space.lg,
   },
   label: {
-    marginBottom: 8,
-    marginTop: 8,
+    marginBottom: space.sm,
+    marginTop: space.sm,
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.8,
@@ -1592,7 +1588,7 @@ const styles = StyleSheet.create({
     color: colors.foam,
   },
   hint: {
-    marginTop: 8,
+    marginTop: space.sm,
     fontSize: 13,
     lineHeight: 18,
     color: colors.mist,
@@ -1601,7 +1597,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     color: colors.ink,
     borderRadius: 16,
-    paddingHorizontal: 16,
+    paddingHorizontal: space.lg,
     paddingVertical: 14,
     fontSize: 16,
   },
@@ -1612,11 +1608,11 @@ const styles = StyleSheet.create({
   times: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: space.sm,
   },
   passwordLink: {
     alignSelf: 'flex-start',
-    marginTop: 8,
+    marginTop: space.sm,
     minHeight: 44,
     justifyContent: 'center',
   },
@@ -1628,41 +1624,39 @@ const styles = StyleSheet.create({
   passwordActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-    marginTop: 4,
+    gap: space.lg,
+    marginTop: space.xs,
   },
   passwordSave: {
-    marginTop: 12,
+    marginTop: space.md,
   },
   passwordCancel: {
-    marginTop: 12,
+    marginTop: space.md,
     minHeight: 44,
     justifyContent: 'center',
   },
   passwordCancelLabel: {
     color: colors.muted,
-    fontSize: 15,
-    fontWeight: '700',
+    ...type.label,
   },
   addTime: {
-    marginTop: 16,
+    marginTop: space.lg,
     alignSelf: 'flex-start',
     backgroundColor: colors.coral,
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
   },
   addTimeLabel: {
     color: colors.foam,
-    fontSize: 15,
-    fontWeight: '700',
+    ...type.label,
   },
   clock: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 12,
+    gap: space.sm,
+    marginTop: space.md,
   },
   clockLabel: {
     width: 44,
@@ -1675,7 +1669,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.foam,
     color: colors.ink,
     borderRadius: 14,
-    paddingHorizontal: 8,
+    paddingHorizontal: space.sm,
     paddingVertical: 10,
     fontSize: 16,
     textAlign: 'center',
@@ -1687,13 +1681,13 @@ const styles = StyleSheet.create({
   },
   window: {
     marginTop: 14,
-    paddingTop: 12,
+    paddingTop: space.md,
     borderTopWidth: 1,
     borderTopColor: colors.line,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: space.md,
   },
   windowLabel: {
     flex: 1,
@@ -1702,15 +1696,14 @@ const styles = StyleSheet.create({
   },
   remove: {
     color: colors.coral,
-    fontSize: 15,
-    fontWeight: '700',
+    ...type.label,
   },
   check: {
     marginTop: 22,
-    borderRadius: 18,
+    borderRadius: radius.md,
     borderWidth: 1.5,
     borderColor: colors.mist,
-    padding: 16,
+    padding: space.lg,
   },
   checkTitle: {
     color: colors.foam,

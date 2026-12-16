@@ -11,7 +11,7 @@ import { Screen } from '@/components/Screen';
 import { Subtabs } from '@/components/Subtabs';
 import type { MeetDay } from '@/logic/meet';
 import { useSea } from '@/state/sea';
-import { colors } from '@/theme';
+import { colors, radius, space, type } from '@/theme';
 import type { Plan } from '@/logic/match';
 
 const statusLabel = {
@@ -208,15 +208,15 @@ function PlanCard({
 
 const styles = StyleSheet.create({
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
+    paddingHorizontal: space.xl,
+    paddingTop: space.sm,
     backgroundColor: colors.sea,
   },
   list: {
     flex: 1,
   },
   page: {
-    paddingHorizontal: 20,
+    paddingHorizontal: space.xl,
     paddingBottom: 32,
   },
   kicker: {
@@ -227,19 +227,18 @@ const styles = StyleSheet.create({
     color: colors.mist,
   },
   title: {
-    marginTop: 4,
-    fontSize: 32,
-    fontWeight: '700',
+    marginTop: space.xs,
+    ...type.display,
     color: colors.foam,
   },
   card: {
-    borderRadius: 22,
-    padding: 16,
-    marginBottom: 12,
+    borderRadius: radius.lg,
+    padding: space.lg,
+    marginBottom: space.md,
   },
   who: {
     flexDirection: 'row',
-    gap: 12,
+    gap: space.md,
     alignItems: 'center',
   },
   pressed: {
@@ -248,7 +247,7 @@ const styles = StyleSheet.create({
   photo: {
     width: 84,
     height: 84,
-    borderRadius: 18,
+    borderRadius: radius.md,
   },
   whoCopy: {
     flex: 1,
@@ -256,8 +255,7 @@ const styles = StyleSheet.create({
   profileLink: {
     marginTop: 6,
     color: colors.coral,
-    fontSize: 15,
-    fontWeight: '700',
+    ...type.label,
   },
   reason: {
     fontSize: 12,
@@ -267,9 +265,8 @@ const styles = StyleSheet.create({
     color: colors.coral,
   },
   name: {
-    marginTop: 4,
-    fontSize: 22,
-    fontWeight: '700',
+    marginTop: space.xs,
+    ...type.title,
     color: colors.ink,
   },
   detail: {
@@ -284,19 +281,19 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   place: {
-    marginTop: 4,
+    marginTop: space.xs,
     fontSize: 16,
     lineHeight: 23,
     color: colors.ink,
   },
   notice: {
-    marginTop: 8,
+    marginTop: space.sm,
     fontSize: 13,
     lineHeight: 18,
     color: colors.coral,
   },
   status: {
-    marginTop: 8,
+    marginTop: space.sm,
     fontSize: 14,
     lineHeight: 20,
     color: colors.muted,
@@ -304,21 +301,21 @@ const styles = StyleSheet.create({
   messageButton: {
     minHeight: 44,
     marginTop: 14,
-    borderRadius: 22,
+    borderRadius: radius.lg,
     borderWidth: 1.5,
     borderColor: colors.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
   threadWrap: {
-    marginBottom: 12,
+    marginBottom: space.md,
   },
   thread: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 12,
-    borderRadius: 22,
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.lg,
   },
   threadPhoto: {
     width: 64,

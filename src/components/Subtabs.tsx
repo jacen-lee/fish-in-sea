@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Glass } from '@/components/Glass';
-import { colors } from '@/theme';
+import { colors, radius, space } from '@/theme';
 
 export function Subtabs<T extends string>({
   tabs,
@@ -43,16 +43,16 @@ export function Subtabs<T extends string>({
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    gap: 8,
-    paddingVertical: 12,
+    gap: space.sm,
+    paddingVertical: space.md,
   },
   tabWrap: {
     flex: 1,
   },
   tab: {
     minHeight: 44,
-    borderRadius: 999,
-    paddingHorizontal: 8,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },

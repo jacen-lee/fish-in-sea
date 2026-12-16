@@ -15,6 +15,8 @@ export const colors = {
   placeholder: '#8AA0A4',
   scrim: 'rgba(4,28,36,0.72)',
   hairline: 'rgba(231,243,239,0.16)',
+  border: '#C9D5D2',
+  blush: '#F8E7E1',
 };
 
 export const space = {

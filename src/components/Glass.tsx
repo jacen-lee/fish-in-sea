@@ -2,6 +2,7 @@ import { type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { GlassView, isGlassEffectAPIAvailable, type GlassColorScheme } from 'expo-glass-effect';
+import { colors } from '@/theme';
 
 const nativeGlass = Platform.OS === 'ios' && isGlassEffectAPIAvailable();
 const blurFallback = Platform.OS === 'ios' || Platform.OS === 'web';
@@ -9,7 +10,7 @@ const blurFallback = Platform.OS === 'ios' || Platform.OS === 'web';
 export function Glass({
   children,
   style,
-  tint = '#F4EFE4',
+  tint = colors.card,
   scheme = 'light',
   interactive = false,
   clear = false,

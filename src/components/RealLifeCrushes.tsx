@@ -8,7 +8,7 @@ import { Choice } from '@/components/ui';
 import { genders, profiles, type Gender, type Person } from '@/data/profiles';
 import { peopleAtSighting } from '@/logic/sighting';
 import { heightChoices, useSea, type Height, type Sighting } from '@/state/sea';
-import { colors } from '@/theme';
+import { colors, radius, space, type } from '@/theme';
 
 const backlogDays = [0, 1, 2, 3, 4, 5, 6];
 
@@ -257,20 +257,20 @@ const styles = StyleSheet.create({
   genders: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: space.sm,
   },
   days: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 12,
+    gap: space.sm,
+    marginTop: space.md,
   },
   timeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 12,
+    gap: space.sm,
+    marginTop: space.md,
   },
   timeInput: {
     width: 64,
@@ -278,22 +278,21 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     color: colors.ink,
     borderRadius: 16,
-    paddingHorizontal: 12,
+    paddingHorizontal: space.md,
     fontSize: 17,
     textAlign: 'center',
   },
   timeColon: {
     color: colors.ink,
-    fontSize: 20,
-    fontWeight: '700',
+    ...type.heading,
   },
   form: {
-    marginTop: 8,
-    borderRadius: 22,
-    padding: 16,
+    marginTop: space.sm,
+    borderRadius: radius.lg,
+    padding: space.lg,
   },
   formLabel: {
-    marginBottom: 8,
+    marginBottom: space.sm,
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.8,
@@ -301,15 +300,15 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
   formNext: {
-    marginTop: 16,
+    marginTop: space.lg,
   },
   formHint: {
-    marginTop: 8,
+    marginTop: space.sm,
     fontSize: 14,
     color: colors.muted,
   },
   addConfirm: {
-    marginTop: 16,
+    marginTop: space.lg,
     minHeight: 48,
     borderRadius: 14,
     backgroundColor: colors.coral,
@@ -325,13 +324,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   hint: {
-    marginTop: 8,
+    marginTop: space.sm,
     fontSize: 14,
     color: colors.mist,
   },
   label: {
     marginTop: 14,
-    marginBottom: 8,
+    marginBottom: space.sm,
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.8,
@@ -343,23 +342,22 @@ const styles = StyleSheet.create({
   },
   crushedTitle: {
     marginTop: 22,
-    marginBottom: 16,
-    fontSize: 20,
-    fontWeight: '700',
+    marginBottom: space.lg,
+    ...type.heading,
     color: colors.foam,
   },
   empty: {
-    marginTop: 12,
+    marginTop: space.md,
     fontSize: 16,
     color: colors.mist,
   },
   sighting: {
-    marginTop: 12,
-    borderRadius: 18,
+    marginTop: space.md,
+    borderRadius: radius.md,
     borderWidth: 1.5,
     borderColor: colors.mist,
-    padding: 16,
-    gap: 4,
+    padding: space.lg,
+    gap: space.xs,
   },
   sightingTitle: {
     color: colors.foam,
@@ -372,19 +370,19 @@ const styles = StyleSheet.create({
   },
   card: {
     gap: 10,
-    borderRadius: 22,
-    padding: 12,
-    marginTop: 12,
+    borderRadius: radius.lg,
+    padding: space.md,
+    marginTop: space.md,
   },
   personTap: {
     flexDirection: 'row',
-    gap: 12,
+    gap: space.md,
     alignItems: 'center',
   },
   photo: {
     width: 84,
     height: 84,
-    borderRadius: 18,
+    borderRadius: radius.md,
   },
   copy: {
     flex: 1,

@@ -1,4 +1,5 @@
 import Svg, { Path } from 'react-native-svg';
+import { colors } from '@/theme';
 
 export type IconName =
   | 'spark'
@@ -50,7 +51,7 @@ const paths: Record<IconName, string[]> = {
 export function Icon({
   name,
   size = 22,
-  color = '#E7F3EF',
+  color = colors.foam,
   strokeWidth = 1.8,
   filled = false,
 }: {

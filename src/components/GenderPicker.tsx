@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Choice } from '@/components/ui';
 import { genderPlural, genders, type Gender } from '@/data/profiles';
 import { useSea } from '@/state/sea';
-import { colors } from '@/theme';
+import { colors, space } from '@/theme';
 
 export function GenderPicker({
   surface = 'sea',
@@ -70,10 +70,10 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: space.sm,
   },
   hint: {
-    marginTop: 8,
+    marginTop: space.sm,
     fontSize: 13,
     lineHeight: 18,
     color: colors.mist,
