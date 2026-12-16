@@ -1,35 +1,50 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { Choice } from '@/components/ui';
-import { genderPlural, genders } from '@/data/profiles';
+import { genderPlural, genders, type Gender } from '@/data/profiles';
 import { useSea } from '@/state/sea';
 import { colors } from '@/theme';
 
-export function GenderPicker() {
+export function GenderPicker({
+  surface = 'sea',
+  gender,
+  showMe,
+  onGender,
+  onShowMe,
+}: {
+  surface?: 'sea' | 'card';
+  gender?: Gender | null;
+  showMe?: Gender[];
+  onGender?: (gender: Gender) => void;
+  onShowMe?: (gender: Gender) => void;
+}) {
   const { me, updateMe, toggleShowMe } = useSea();
+  const onCard = surface === 'card';
+  const currentGender = gender !== undefined ? gender : me.gender;
+  const currentShow = showMe ?? me.showMe;
 
   return (
     <View>
-      <Text style={styles.label}>I want to meet</Text>
+      <Text style={[styles.label, onCard && styles.onCard]}>I want to meet</Text>
       <View style={styles.row}>
         {genders.map((gender) => (
           <Choice
             key={gender}
             label={genderPlural[gender]}
-            tone="sea"
-            selected={me.showMe.includes(gender)}
-            onPress={() => toggleShowMe(gender)}
+            tone={onCard ? 'card' : 'sea'}
+            selected={currentShow.includes(gender)}
+            onPress={() => (onShowMe ? onShowMe(gender) : toggleShowMe(gender))}
           />
         ))}
       </View>
-      <Text style={[styles.label, styles.second]}>I am</Text>
+      <Text style={[styles.label, styles.second, onCard && styles.onCard]}>I am</Text>
       <View style={styles.row}>
         {genders.map((gender) => (
           <Choice
             key={gender}
             label={gender}
-            tone="sea"
-            selected={me.gender === gender}
-            onPress={() => updateMe({ gender: me.gender === gender ? null : gender })}
+            tone={onCard ? 'card' : 'sea'}
+            selected={currentGender === gender}
+            onPress={() => (onGender ? onGender(gender) : updateMe({ gender }))}
           />
         ))}
       </View>
@@ -48,6 +63,9 @@ const styles = StyleSheet.create({
   },
   second: {
     marginTop: 24,
+  },
+  onCard: {
+    color: colors.muted,
   },
   row: {
     flexDirection: 'row',

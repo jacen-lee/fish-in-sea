@@ -1,13 +1,14 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
+import { Glass } from '@/components/Glass';
 import { Screen } from '@/components/Screen';
-import { BackHeader, Choice } from '@/components/ui';
+import { BackBar, BackHeader, Choice } from '@/components/ui';
 import type { Person } from '@/data/profiles';
 import { useSea } from '@/state/sea';
 import { colors } from '@/theme';
 
 export default function AlikeScreen() {
   const { people, interestScore, askToMeet, plans } = useSea();
-  const ranked = [...people].sort((a, b) => score(b) - score(a));
+  const ranked = people.filter((person) => !person.noticedYou).sort((a, b) => score(b) - score(a));
 
   function score(person: Person) {
     const match = interestScore(person);
@@ -15,15 +16,17 @@ export default function AlikeScreen() {
   }
 
   return (
-    <Screen>
-      <ScrollView contentContainerStyle={styles.page}>
+    <Screen edges={['top', 'bottom']}>
+      <BackBar />
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.page} contentInsetAdjustmentBehavior="never">
         <BackHeader title="Alike" />
-        {ranked.length === 0 ? <Text style={styles.lead}>No one yet.</Text> : null}
+        <Text style={styles.lead}>People who share your taste.</Text>
+        {ranked.length === 0 ? <Text style={styles.empty}>No one yet.</Text> : null}
         {ranked.map((person) => {
           const match = interestScore(person);
           const asked = plans.some((plan) => plan.person.id === person.id && plan.reason === 'alike');
           return (
-            <View key={person.id} style={styles.card}>
+            <Glass key={person.id} style={styles.card}>
               <Text style={styles.name}>
                 {person.name}, {person.age}
               </Text>
@@ -38,7 +41,7 @@ export default function AlikeScreen() {
                 selected={asked}
                 onPress={() => askToMeet(person.id)}
               />
-            </View>
+            </Glass>
           );
         })}
       </ScrollView>
@@ -47,6 +50,9 @@ export default function AlikeScreen() {
 }
 
 const styles = StyleSheet.create({
+  scroll: {
+    flex: 1,
+  },
   page: {
     paddingHorizontal: 20,
     paddingBottom: 32,
@@ -57,8 +63,12 @@ const styles = StyleSheet.create({
     lineHeight: 23,
     color: colors.mist,
   },
+  empty: {
+    fontSize: 16,
+    lineHeight: 23,
+    color: colors.foam,
+  },
   card: {
-    backgroundColor: colors.card,
     borderRadius: 22,
     padding: 16,
     marginBottom: 12,

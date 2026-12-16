@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Glass } from '@/components/Glass';
 import { colors } from '@/theme';
 
 export function Subtabs<T extends string>({
@@ -11,11 +12,7 @@ export function Subtabs<T extends string>({
   onChange: (id: T) => void;
 }) {
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.row}
-    >
+    <View style={styles.row}>
       {tabs.map((tab) => {
         const on = tab.id === value;
         return (
@@ -24,36 +21,51 @@ export function Subtabs<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             onPress={() => onChange(tab.id)}
-            style={({ pressed }) => [styles.tab, on && styles.tabOn, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.tabWrap, pressed && styles.pressed]}
           >
-            <Text style={[styles.label, on && styles.labelOn]}>{tab.label}</Text>
+            <Glass
+              interactive
+              scheme={on ? 'light' : 'dark'}
+              tint={on ? colors.coral : colors.sea}
+              style={[styles.tab, on && styles.tabOn]}
+            >
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.label, on && styles.labelOn]}>
+                {tab.label}
+              </Text>
+            </Glass>
           </Pressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
+    flexDirection: 'row',
     gap: 8,
     paddingVertical: 12,
   },
+  tabWrap: {
+    flex: 1,
+  },
   tab: {
+    minHeight: 44,
     borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: colors.mist,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tabOn: {
     backgroundColor: colors.coral,
     borderColor: colors.coral,
   },
   label: {
+    width: '100%',
     color: colors.foam,
     fontSize: 13,
     fontWeight: '700',
+    textAlign: 'center',
   },
   labelOn: {
     color: colors.card,

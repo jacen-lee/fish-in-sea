@@ -36,8 +36,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Fish in Sea lets you add photos beside your selfie.",
-          "cameraPermission": "Fish in Sea uses the camera so your profile picture is a selfie you take in the app."
+          "photosPermission": "Fish in Sea lets you add photos beside your profile picture.",
+          "cameraPermission": "Fish in Sea uses the camera for your profile picture."
         }
       ],
       [

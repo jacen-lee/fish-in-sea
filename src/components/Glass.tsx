@@ -1,0 +1,47 @@
+import { type ReactNode } from 'react';
+import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { GlassView, isGlassEffectAPIAvailable, type GlassColorScheme } from 'expo-glass-effect';
+
+const nativeGlass = Platform.OS === 'ios' && isGlassEffectAPIAvailable();
+
+export function Glass({
+  children,
+  style,
+  tint = '#F4EFE4',
+  scheme = 'light',
+  interactive = false,
+  clear = false,
+  rim = true,
+}: {
+  children?: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  tint?: string;
+  scheme?: GlassColorScheme;
+  interactive?: boolean;
+  clear?: boolean;
+  rim?: boolean;
+}) {
+  const frame = rim ? styles.rim : null;
+  if (nativeGlass) {
+    return (
+      <GlassView
+        style={[frame, style]}
+        tintColor={tint}
+        colorScheme={scheme}
+        isInteractive={interactive}
+        glassEffectStyle={clear ? 'clear' : 'regular'}
+      >
+        {children}
+      </GlassView>
+    );
+  }
+  return <View style={[frame, { backgroundColor: tint }, style]}>{children}</View>;
+}
+
+const styles = StyleSheet.create({
+  rim: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.42)',
+    overflow: 'hidden',
+  },
+});

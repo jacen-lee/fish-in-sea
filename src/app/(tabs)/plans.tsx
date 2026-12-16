@@ -1,16 +1,14 @@
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router, type Href } from 'expo-router';
+import { Glass } from '@/components/Glass';
+import { PickMeetTime } from '@/components/PickMeetTime';
 import { Screen } from '@/components/Screen';
 import { Subtabs } from '@/components/Subtabs';
+import type { MeetDay } from '@/logic/meet';
 import { useSea } from '@/state/sea';
 import { colors } from '@/theme';
 import type { Plan } from '@/logic/match';
-
-const reasonLabel = {
-  crush: 'Mutual crush',
-  nearby: 'Real-life crush',
-  alike: 'Shared taste',
-};
 
 const statusLabel = {
   'needs-time': 'Pick a time',
@@ -20,13 +18,15 @@ const statusLabel = {
 };
 
 export default function PlansScreen() {
-  const { plans, confirmPlan, swapPlan } = useSea();
+  const { plans, heldSlotKeys, confirmPlan, swapPlan, changeSetTime, confirmSetTime, addDateWindow } = useSea();
   const [tab, setTab] = useState<'open' | 'set'>('open');
-  const meetups = plans.filter((plan) => plan.reason !== 'nearby' && (tab === 'set' ? plan.status === 'set' : plan.status !== 'set'));
+  const meetups = plans.filter(
+    (plan) => plan.reason !== 'alike' && (tab === 'set' ? plan.status === 'set' : plan.status !== 'set'),
+  );
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.page}>
+      <View style={styles.header}>
         <Text style={styles.title}>Date</Text>
         <Subtabs
           tabs={[
@@ -36,6 +36,8 @@ export default function PlansScreen() {
           value={tab}
           onChange={setTab}
         />
+      </View>
+      <ScrollView style={styles.list} contentContainerStyle={styles.page} contentInsetAdjustmentBehavior="never">
         {meetups.length === 0 ? (
           <Text style={styles.empty}>None yet.</Text>
         ) : (
@@ -43,8 +45,12 @@ export default function PlansScreen() {
             <PlanCard
               key={`${plan.reason}:${plan.person.id}`}
               plan={plan}
+              bookedKeys={heldSlotKeys}
               onConfirm={() => confirmPlan(plan.person.id)}
               onSwap={() => swapPlan(plan.person.id)}
+              onChangeTime={() => changeSetTime(plan.person.id)}
+              onConfirmTime={() => confirmSetTime(plan.person.id)}
+              onPickTime={(window) => addDateWindow(window)}
             />
           ))
         )}
@@ -55,57 +61,101 @@ export default function PlansScreen() {
 
 function PlanCard({
   plan,
+  bookedKeys,
   onConfirm,
   onSwap,
+  onChangeTime,
+  onConfirmTime,
+  onPickTime,
 }: {
   plan: Plan;
+  bookedKeys: string[];
   onConfirm: () => void;
   onSwap: () => void;
+  onChangeTime: () => void;
+  onConfirmTime: () => void;
+  onPickTime: (window: { day: MeetDay; start: number; end: number }) => void;
 }) {
+  const status = plan.timePending
+    ? 'Confirm the new time.'
+    : plan.status === 'needs-time'
+      ? 'No matching time. Pick a time you can meet.'
+      : statusLabel[plan.status];
   return (
-    <View style={styles.card}>
-      <View style={styles.who}>
+    <Glass style={styles.card}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`View ${plan.person.name}'s profile`}
+        onPress={() => router.push(`/person/${plan.person.id}` as Href)}
+        style={({ pressed }) => [styles.who, pressed && styles.pressed]}
+      >
         <Image source={plan.person.photo} style={styles.photo} />
         <View style={styles.whoCopy}>
-          <Text style={styles.reason}>{reasonLabel[plan.reason]}</Text>
+          <Text style={styles.reason}>{plan.from}</Text>
           <Text style={styles.name}>
             {plan.person.name}, {plan.person.age}
           </Text>
+          <Text style={styles.profileLink}>View profile</Text>
         </View>
+      </Pressable>
+      <View style={styles.detail}>
+        {plan.slot ? (
+          <Text style={styles.when}>{plan.slot}</Text>
+        ) : (
+          <PickMeetTime slots={plan.person.availability} blocked={bookedKeys} onPick={onPickTime} />
+        )}
+        {plan.place ? <Text style={styles.place}>{plan.place}</Text> : null}
+        {plan.status !== 'set' && plan.conflicts?.length
+          ? plan.conflicts.map((conflict) => (
+              <Text key={conflict.key} style={styles.notice}>
+                {conflict.label} is already a date with {conflict.name}.
+              </Text>
+            ))
+          : null}
+        <Text style={styles.status}>{status}</Text>
       </View>
-      {plan.slot && plan.place ? (
-        <Text style={styles.when}>
-          {plan.place}
-          {'\n'}
-          {plan.slot}
-        </Text>
-      ) : null}
-      <Text style={styles.status}>{statusLabel[plan.status]}</Text>
       {plan.status === 'suggested' ? (
         <View style={styles.actions}>
-          <Pressable
-            accessibilityRole="button"
-            disabled={plan.remainingSwaps === 0}
-            onPress={onSwap}
-            style={[styles.secondary, plan.remainingSwaps === 0 && styles.disabled]}
-          >
-            <Text style={styles.secondaryLabel}>
-              {plan.remainingSwaps > 0 ? 'Swap time' : 'No other time'}
-            </Text>
+          <Pressable accessibilityRole="button" onPress={onSwap} style={styles.secondary}>
+            <Text style={styles.secondaryLabel}>Swap time</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={onConfirm} style={styles.primary}>
             <Text style={styles.primaryLabel}>Confirm</Text>
           </Pressable>
         </View>
       ) : null}
-    </View>
+      {plan.status === 'set' ? (
+        <View style={styles.actions}>
+          <Pressable accessibilityRole="button" onPress={onChangeTime} style={styles.secondary}>
+            <Text style={styles.secondaryLabel}>Change time</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {plan.status === 'waiting' ? (
+        <View style={styles.actions}>
+          <Pressable accessibilityRole="button" onPress={onChangeTime} style={styles.secondary}>
+            <Text style={styles.secondaryLabel}>Change time</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={onConfirmTime} style={styles.primary}>
+            <Text style={styles.primaryLabel}>Confirm</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </Glass>
   );
 }
 
 const styles = StyleSheet.create({
-  page: {
+  header: {
     paddingHorizontal: 20,
     paddingTop: 8,
+    backgroundColor: colors.sea,
+  },
+  list: {
+    flex: 1,
+  },
+  page: {
+    paddingHorizontal: 20,
     paddingBottom: 32,
   },
   kicker: {
@@ -121,20 +171,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.foam,
   },
-  lead: {
-    marginTop: 10,
-    marginBottom: 16,
-    fontSize: 16,
-    lineHeight: 23,
-    color: colors.mist,
-  },
   empty: {
     fontSize: 16,
     lineHeight: 23,
     color: colors.foam,
   },
   card: {
-    backgroundColor: colors.card,
     borderRadius: 22,
     padding: 16,
     marginBottom: 12,
@@ -144,6 +186,9 @@ const styles = StyleSheet.create({
     gap: 12,
     alignItems: 'center',
   },
+  pressed: {
+    opacity: 0.86,
+  },
   photo: {
     width: 84,
     height: 84,
@@ -151,6 +196,12 @@ const styles = StyleSheet.create({
   },
   whoCopy: {
     flex: 1,
+  },
+  profileLink: {
+    marginTop: 6,
+    color: colors.coral,
+    fontSize: 15,
+    fontWeight: '700',
   },
   reason: {
     fontSize: 12,
@@ -165,11 +216,28 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.ink,
   },
+  detail: {
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+  },
   when: {
-    marginTop: 8,
     fontSize: 16,
     lineHeight: 23,
     color: colors.ink,
+  },
+  place: {
+    marginTop: 4,
+    fontSize: 16,
+    lineHeight: 23,
+    color: colors.ink,
+  },
+  notice: {
+    marginTop: 8,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.coral,
   },
   status: {
     marginTop: 8,

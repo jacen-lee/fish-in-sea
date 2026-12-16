@@ -1,48 +1,129 @@
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef } from 'react';
+import { Image, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, type Href } from 'expo-router';
+import { Glass } from '@/components/Glass';
 import { Screen } from '@/components/Screen';
+import { formatDistance, milesBetween } from '@/logic/meet';
 import { useSea } from '@/state/sea';
 import { colors } from '@/theme';
 
+const radiusMin = 1;
+const radiusMax = 50;
+
 export default function HomeScreen() {
-  const { people, crushIds, noticedIds, crushMatch } = useSea();
+  const { me, updateMe, people, crushIds, crushMatch } = useSea();
+  const here = { latitude: me.latitude, longitude: me.longitude };
   const shown = people
     .filter((person) => {
       const mutualCrush = crushIds.includes(person.id) && person.crushesYou;
-      const mutualShore = noticedIds.includes(person.id) && person.noticedYou;
-      return !mutualCrush && !mutualShore && !crushIds.includes(person.id);
+      return !person.noticedYou && !mutualCrush && !crushIds.includes(person.id);
     })
     .filter((person) => crushMatch(person).length > 0)
-    .sort((a, b) => crushMatch(b).length - crushMatch(a).length);
+    .filter((person) => milesBetween(here, person) <= me.radiusMiles)
+    .sort((a, b) => milesBetween(here, a) - milesBetween(here, b));
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.page}>
-        <Text style={styles.title}>Open Sea</Text>
-        <Text style={styles.lead}>People who look like your crushes</Text>
-        {shown.length === 0 ? <Text style={styles.empty}>No one yet.</Text> : null}
-        {shown.map((person) => {
-          const shared = crushMatch(person);
-          return (
-            <Pressable
-              key={person.id}
-              accessibilityRole="button"
-              onPress={() => router.push(`/person/${person.id}` as Href)}
-              style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-            >
-              <Image source={person.photo} style={styles.photo} />
-              <View style={styles.copy}>
-                <Text style={styles.name}>
-                  {person.name}, {person.age}
-                </Text>
-                <Text style={styles.place}>{person.place}</Text>
-                {shared.length > 0 ? <Text style={styles.line}>Looks like {shared.join(', ')}</Text> : null}
-              </View>
-            </Pressable>
-          );
-        })}
+      <ScrollView contentContainerStyle={styles.page} contentInsetAdjustmentBehavior="never">
+        <Text style={styles.title}>Spark</Text>
+        <Text style={styles.lead}>People who could be your crush</Text>
+        <Text style={styles.radiusLabel}>
+          Within {me.radiusMiles === 1 ? '1 mile' : `${me.radiusMiles} miles`}
+        </Text>
+        <RadiusSlide miles={me.radiusMiles} onChange={(radiusMiles) => updateMe({ radiusMiles })} />
+        {shown.length === 0 ? (
+          <Text style={styles.empty}>
+            {me.showMe.length === 0
+              ? 'Pick Women or Men on My Profile.'
+              : `No one within ${me.radiusMiles === 1 ? '1 mile' : `${me.radiusMiles} miles`}.`}
+          </Text>
+        ) : null}
+        {shown.map((person) => (
+          <Pressable
+            key={person.id}
+            accessibilityRole="button"
+            onPress={() => router.push(`/person/${person.id}` as Href)}
+            style={({ pressed }) => [pressed && styles.pressed]}
+          >
+            <Glass style={styles.card}>
+            <Image source={person.photo} style={styles.photo} />
+            <View style={styles.copy}>
+              <Text style={styles.name}>
+                {person.name}, {person.age}
+              </Text>
+              <Text style={styles.place}>{formatDistance(milesBetween(here, person))}</Text>
+            </View>
+            </Glass>
+          </Pressable>
+        ))}
       </ScrollView>
     </Screen>
+  );
+}
+
+function RadiusSlide({ miles, onChange }: { miles: number; onChange: (miles: number) => void }) {
+  const widthRef = useRef(0);
+  const drag = useRef({ local: 0, page: 0 });
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  function setFromLocal(localX: number) {
+    const width = widthRef.current;
+    if (width <= 0) {
+      return;
+    }
+    const ratio = Math.min(1, Math.max(0, localX / width));
+    onChangeRef.current(Math.round(radiusMin + ratio * (radiusMax - radiusMin)));
+  }
+
+  const pan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: (event) => {
+        drag.current = { local: event.nativeEvent.locationX, page: event.nativeEvent.pageX };
+        setFromLocal(event.nativeEvent.locationX);
+      },
+      onPanResponderMove: (event) => {
+        setFromLocal(drag.current.local + (event.nativeEvent.pageX - drag.current.page));
+      },
+    }),
+  ).current;
+
+  const ratio = (Math.min(radiusMax, Math.max(radiusMin, miles)) - radiusMin) / (radiusMax - radiusMin);
+
+  return (
+    <View style={styles.slideBlock}>
+      <View
+        accessibilityRole="adjustable"
+        accessibilityLabel="Radius"
+        accessibilityValue={{ min: radiusMin, max: radiusMax, now: miles, text: `${miles} miles` }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(event) => {
+          if (event.nativeEvent.actionName === 'increment') {
+            onChange(Math.min(radiusMax, miles + 1));
+          }
+          if (event.nativeEvent.actionName === 'decrement') {
+            onChange(Math.max(radiusMin, miles - 1));
+          }
+        }}
+        onLayout={(event) => {
+          widthRef.current = event.nativeEvent.layout.width;
+        }}
+        style={styles.slide}
+        {...pan.panHandlers}
+      >
+        <View style={styles.track}>
+          <View style={[styles.fill, { width: `${ratio * 100}%` }]} />
+        </View>
+        <View style={[styles.thumb, { left: `${ratio * 100}%` }]} />
+      </View>
+      <View style={styles.slideEnds}>
+        <Text style={styles.slideEnd}>1 mile</Text>
+        <Text style={styles.slideEnd}>50 miles</Text>
+      </View>
+    </View>
   );
 }
 
@@ -60,9 +141,55 @@ const styles = StyleSheet.create({
   },
   lead: {
     marginTop: 6,
-    marginBottom: 16,
+    marginBottom: 14,
     fontSize: 16,
     lineHeight: 22,
+    color: colors.mist,
+  },
+  radiusLabel: {
+    marginBottom: 8,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    color: colors.mist,
+  },
+  slideBlock: {
+    marginBottom: 16,
+  },
+  slide: {
+    height: 44,
+    justifyContent: 'center',
+  },
+  track: {
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(143, 176, 182, 0.35)',
+    overflow: 'hidden',
+  },
+  fill: {
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: colors.coral,
+  },
+  thumb: {
+    position: 'absolute',
+    top: 8,
+    width: 28,
+    height: 28,
+    marginLeft: -14,
+    borderRadius: 14,
+    backgroundColor: colors.foam,
+    borderWidth: 3,
+    borderColor: colors.coral,
+  },
+  slideEnds: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  slideEnd: {
+    fontSize: 13,
+    fontWeight: '700',
     color: colors.mist,
   },
   empty: {
@@ -71,7 +198,6 @@ const styles = StyleSheet.create({
     color: colors.foam,
   },
   card: {
-    backgroundColor: colors.card,
     borderRadius: 24,
     marginBottom: 16,
     overflow: 'hidden',
@@ -97,11 +223,5 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontSize: 15,
     color: colors.muted,
-  },
-  line: {
-    marginTop: 8,
-    fontSize: 16,
-    lineHeight: 22,
-    color: colors.ink,
   },
 });

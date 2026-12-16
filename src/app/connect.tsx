@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Glass } from '@/components/Glass';
 import { Screen } from '@/components/Screen';
 import { useSea } from '@/state/sea';
 import { colors } from '@/theme';
@@ -8,6 +10,7 @@ export default function ConnectScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
   const { contactsOn, contactsNote, facebook, instagram, connectContacts, toggleFacebook, toggleInstagram } =
     useSea();
+  const [showPasswordNote, setShowPasswordNote] = useState(true);
 
   return (
     <Screen edges={['top', 'bottom']}>
@@ -17,7 +20,20 @@ export default function ConnectScreen() {
         {contactsNote ? <Text style={styles.note}>{contactsNote}</Text> : null}
         <LinkRow label="Facebook" on={facebook} onPress={toggleFacebook} />
         <LinkRow label="Instagram" on={instagram} onPress={toggleInstagram} />
-        <Text style={styles.note}>Facebook and Instagram do not ask for a password.</Text>
+        {showPasswordNote ? (
+          <View style={styles.noteRow}>
+            <Text style={styles.noteFlex}>Facebook and Instagram do not ask for a password.</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss"
+              hitSlop={8}
+              onPress={() => setShowPasswordNote(false)}
+              style={({ pressed }) => [styles.dismiss, pressed && styles.pressed]}
+            >
+              <Text style={styles.dismissLabel}>×</Text>
+            </Pressable>
+          </View>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           onPress={() => {
@@ -38,16 +54,16 @@ export default function ConnectScreen() {
 
 function LinkRow({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
-    <View style={styles.row}>
+    <Glass style={styles.row}>
       <Text style={styles.rowLabel}>{label}</Text>
       <Pressable
         accessibilityRole="button"
         onPress={onPress}
         style={({ pressed }) => [styles.link, on && styles.linkOn, pressed && styles.pressed]}
       >
-        <Text style={styles.linkLabel}>{on ? 'Connected' : 'Connect'}</Text>
+        <Text style={[styles.linkLabel, on && styles.linkLabelOn]}>{on ? 'Connected' : 'Connect'}</Text>
       </Pressable>
-    </View>
+    </Glass>
   );
 }
 
@@ -67,7 +83,6 @@ const styles = StyleSheet.create({
   },
   row: {
     marginTop: 16,
-    backgroundColor: colors.card,
     borderRadius: 18,
     padding: 16,
     flexDirection: 'row',
@@ -81,11 +96,13 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   link: {
+    minHeight: 44,
     borderRadius: 999,
     borderWidth: 1.5,
     borderColor: '#C9D5D2',
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   linkOn: {
     backgroundColor: colors.coral,
@@ -96,11 +113,38 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
+  linkLabelOn: {
+    color: colors.foam,
+  },
   note: {
     marginTop: 12,
     fontSize: 14,
     lineHeight: 20,
     color: colors.mist,
+  },
+  noteRow: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  noteFlex: {
+    flex: 1,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.mist,
+  },
+  dismiss: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dismissLabel: {
+    color: colors.mist,
+    fontSize: 28,
+    lineHeight: 28,
+    fontWeight: '400',
   },
   button: {
     marginTop: 28,

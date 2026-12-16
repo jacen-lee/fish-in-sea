@@ -1,13 +1,21 @@
 import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Glass } from '@/components/Glass';
 import { colors } from '@/theme';
+
+export function BackBar() {
+  return (
+    <View style={styles.backBar}>
+      <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12} style={styles.backHit}>
+        <Text style={styles.back}>Back</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 export function BackHeader({ title }: { title: string }) {
   return (
     <View style={styles.header}>
-      <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12}>
-        <Text style={styles.back}>Back</Text>
-      </Pressable>
       <Text style={styles.headerTitle}>{title}</Text>
     </View>
   );
@@ -42,41 +50,59 @@ export function Choice({
   selected,
   onPress,
   tone = 'card',
+  fill = false,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   tone?: 'card' | 'sea';
+  fill?: boolean;
 }) {
+  const onSea = tone === 'sea' && !selected;
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.choice,
-        tone === 'sea' && styles.choiceSea,
-        selected && styles.choiceOn,
-        pressed && styles.pressed,
-      ]}
+      style={({ pressed }) => [fill && styles.choiceFill, pressed && styles.pressed]}
     >
-      <Text
+      <Glass
+        interactive
+        scheme={onSea ? 'dark' : 'light'}
+        tint={selected ? colors.coral : onSea ? colors.sea : colors.card}
         style={[
-          styles.choiceLabel,
-          tone === 'sea' && styles.choiceLabelSea,
-          selected && styles.choiceLabelOn,
+          styles.choice,
+          tone === 'sea' && !selected && styles.choiceSea,
+          selected && styles.choiceOn,
+          fill && styles.choiceFill,
         ]}
       >
-        {label}
-      </Text>
+        <Text
+          style={[
+            styles.choiceLabel,
+            tone === 'sea' && styles.choiceLabelSea,
+            selected && styles.choiceLabelOn,
+          ]}
+        >
+          {label}
+        </Text>
+      </Glass>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
+  backBar: {
+    paddingHorizontal: 20,
     paddingTop: 8,
+    backgroundColor: colors.sea,
+  },
+  backHit: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  header: {
     paddingBottom: 12,
-    gap: 8,
   },
   back: {
     color: colors.coral,
@@ -114,12 +140,17 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
   choice: {
+    minHeight: 44,
     borderRadius: 999,
     borderWidth: 1.5,
     borderColor: '#C9D5D2',
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
     alignSelf: 'flex-start',
+  },
+  choiceFill: {
+    alignSelf: 'stretch',
   },
   choiceSea: {
     borderColor: colors.mist,
