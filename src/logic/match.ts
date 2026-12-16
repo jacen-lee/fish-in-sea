@@ -1,4 +1,5 @@
-import { meetupPlace, type Person, type TimeSlot } from '@/data/profiles';
+import type { Person } from '@/data/profiles';
+import { bestMeeting, coffeeShop, meetingOptions, type DateWindow } from '@/logic/meet';
 
 export function parseList(text: string) {
   return text
@@ -13,56 +14,59 @@ export function sharedWords(mine: string[], theirs: string[]) {
 }
 
 export function sharedType(typeText: string, theirs: string[]) {
-  const text = typeText.toLowerCase();
-  const words = parseList(typeText).map((item) => item.toLowerCase());
-  return theirs.filter((name) => {
-    const lowered = name.toLowerCase();
-    if (lowered.length > 2 && text.includes(lowered)) {
-      return true;
-    }
-    return words.some(
-      (word) => word.length > 2 && (lowered.includes(word) || word.includes(lowered)),
-    );
-  });
+  const wanted = new Set(parseList(typeText).map((item) => item.toLowerCase()));
+  return theirs.filter((name) => wanted.has(name.toLowerCase()));
 }
 
-export function openSlots(person: Person, mine: string[], skipped: string[]) {
-  return person.availability.filter(
-    (slot) => mine.includes(slot) && !skipped.includes(`${person.id}:${slot}`),
-  );
-}
-
-export type PlanReason = 'crush' | 'nearby' | 'alike';
+export type PlanReason = 'crush' | 'nearby' | 'saw' | 'alike';
 export type PlanStatus = 'needs-time' | 'suggested' | 'waiting' | 'set';
+export type DateOrigin = 'Spark' | 'Private Crush' | 'I saw' | 'Saw me';
 
 export type Plan = {
   person: Person;
   reason: PlanReason;
-  slot?: TimeSlot;
+  from: DateOrigin;
+  slot?: string;
+  slotKey?: string;
   place?: string;
   status: PlanStatus;
   remainingSwaps: number;
+  timePending?: boolean;
+  conflicts?: { key: string; label: string; name: string }[];
 };
 
 export function buildPlan(
   person: Person,
   reason: PlanReason,
-  mine: string[],
-  skipped: string[],
+  from: DateOrigin,
+  windows: DateWindow[],
+  pick: number,
   confirmed: boolean,
+  spot: { latitude: number; longitude: number },
+  taken?: ReadonlySet<string>,
+  lockedKey?: string,
 ): Plan {
-  const slots = openSlots(person, mine, skipped);
-  const slot = slots[0];
-  if (!slot) {
-    return { person, reason, status: 'needs-time', remainingSwaps: 0 };
+  const options = meetingOptions(windows, person);
+  const locked = lockedKey ? options.find((item) => item.key === lockedKey) : undefined;
+  const meeting = locked
+    ? {
+        label: locked.label,
+        key: locked.key,
+        remaining: options.filter((item) => item.key === locked.key || !taken?.has(item.key)).length,
+      }
+    : bestMeeting(windows, person, pick, taken);
+  if (!meeting) {
+    return { person, reason, from, status: 'needs-time', remainingSwaps: 0 };
   }
   const status: PlanStatus = !confirmed ? 'suggested' : person.readyToMeet ? 'set' : 'waiting';
   return {
     person,
     reason,
-    slot,
-    place: meetupPlace(person.id),
+    from,
+    slot: meeting.label,
+    slotKey: meeting.key,
+    place: coffeeShop(person.id, spot),
     status,
-    remainingSwaps: Math.max(0, slots.length - 1),
+    remainingSwaps: meeting.remaining,
   };
 }

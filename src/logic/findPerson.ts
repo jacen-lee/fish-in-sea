@@ -24,7 +24,7 @@ export async function findPeople(name: string, company: string): Promise<FoundPe
     },
   });
   if (!response.ok) {
-    return [];
+    throw new Error('Search failed');
   }
   const body = (await response.json()) as { pages?: SearchPage[] };
   const pages = body.pages ?? [];

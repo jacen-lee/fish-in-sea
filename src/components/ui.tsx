@@ -1,39 +1,39 @@
-import { router, type Href } from 'expo-router';
+import { type ReactNode } from 'react';
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors } from '@/theme';
+import { Glass } from '@/components/Glass';
+import { Icon } from '@/components/Icon';
+import { PressableScale } from '@/components/Motion';
+import { colors, radius, space, type } from '@/theme';
 
-export function BackHeader({ title }: { title: string }) {
+export function BackBar({ right }: { right?: ReactNode }) {
   return (
-    <View style={styles.header}>
-      <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12}>
-        <Text style={styles.back}>Back</Text>
-      </Pressable>
-      <Text style={styles.headerTitle}>{title}</Text>
+    <View style={styles.backBar}>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel="Back"
+        onPress={() => router.back()}
+        hitSlop={8}
+        scaleTo={0.94}
+        style={styles.backHit}
+      >
+        <Glass tint={colors.sea} scheme="dark" clear style={styles.backPill}>
+          <View style={styles.backFlip}>
+            <Icon name="chevron" size={18} color={colors.coral} />
+          </View>
+          <Text style={styles.back}>Back</Text>
+        </Glass>
+      </PressableScale>
+      {right}
     </View>
   );
 }
 
-export function Door({
-  href,
-  kicker,
-  title,
-  body,
-}: {
-  href: Href;
-  kicker: string;
-  title: string;
-  body: string;
-}) {
+export function BackHeader({ title }: { title: string }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => router.push(href)}
-      style={({ pressed }) => [styles.door, pressed && styles.pressed]}
-    >
-      <Text style={styles.doorKicker}>{kicker}</Text>
-      <Text style={styles.doorTitle}>{title}</Text>
-      <Text style={styles.doorBody}>{body}</Text>
-    </Pressable>
+    <View style={styles.header}>
+      <Text style={styles.headerTitle}>{title}</Text>
+    </View>
   );
 }
 
@@ -42,84 +42,99 @@ export function Choice({
   selected,
   onPress,
   tone = 'card',
+  fill = false,
+  mark,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   tone?: 'card' | 'sea';
+  fill?: boolean;
+  mark?: ReactNode;
 }) {
+  const onSea = tone === 'sea' && !selected;
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.choice,
-        tone === 'sea' && styles.choiceSea,
-        selected && styles.choiceOn,
-        pressed && styles.pressed,
-      ]}
+      style={({ pressed }) => [fill && styles.choiceFill, pressed && styles.pressed]}
     >
-      <Text
+      <Glass
+        interactive
+        scheme={onSea ? 'dark' : 'light'}
+        tint={selected ? colors.coral : onSea ? colors.sea : colors.card}
         style={[
-          styles.choiceLabel,
-          tone === 'sea' && styles.choiceLabelSea,
-          selected && styles.choiceLabelOn,
+          styles.choice,
+          tone === 'sea' && !selected && styles.choiceSea,
+          selected && styles.choiceOn,
+          fill && styles.choiceFill,
         ]}
       >
-        {label}
-      </Text>
+        <View style={styles.choiceRow}>
+          {mark}
+          <Text
+            style={[
+              styles.choiceLabel,
+              tone === 'sea' && styles.choiceLabelSea,
+              selected && styles.choiceLabelOn,
+            ]}
+          >
+            {label}
+          </Text>
+        </View>
+      </Glass>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  backBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.xl,
+    paddingTop: space.md,
+    paddingBottom: space.md,
+    backgroundColor: colors.sea,
+  },
+  backHit: {
+    alignSelf: 'flex-start',
+  },
+  backPill: {
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingLeft: space.sm,
+    paddingRight: space.lg,
+    borderRadius: radius.pill,
+  },
+  backFlip: {
+    transform: [{ rotate: '180deg' }],
+  },
   header: {
-    paddingTop: 8,
-    paddingBottom: 12,
-    gap: 8,
+    paddingBottom: space.md,
   },
   back: {
+    ...type.label,
     color: colors.coral,
-    fontSize: 16,
-    fontWeight: '700',
   },
   headerTitle: {
-    fontSize: 32,
-    fontWeight: '700',
+    ...type.display,
     color: colors.foam,
   },
-  door: {
-    backgroundColor: colors.card,
-    borderRadius: 22,
-    padding: 18,
-    marginBottom: 12,
-  },
-  doorKicker: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    color: colors.coral,
-  },
-  doorTitle: {
-    marginTop: 6,
-    fontSize: 22,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  doorBody: {
-    marginTop: 6,
-    fontSize: 15,
-    lineHeight: 21,
-    color: colors.muted,
-  },
   choice: {
+    minHeight: 44,
     borderRadius: 999,
     borderWidth: 1.5,
-    borderColor: '#C9D5D2',
+    borderColor: colors.border,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
     alignSelf: 'flex-start',
+  },
+  choiceFill: {
+    alignSelf: 'stretch',
   },
   choiceSea: {
     borderColor: colors.mist,
@@ -127,6 +142,11 @@ const styles = StyleSheet.create({
   choiceOn: {
     backgroundColor: colors.coral,
     borderColor: colors.coral,
+  },
+  choiceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   choiceLabel: {
     color: colors.ink,

@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { AlertsBell } from '@/components/AlertsBell';
+import { Glass } from '@/components/Glass';
+import { PressableScale, Reveal } from '@/components/Motion';
+import { EmptyState } from '@/components/States';
+import { formatWhen } from '@/logic/time';
+import { PickMeetTime } from '@/components/PickMeetTime';
 import { Screen } from '@/components/Screen';
 import { Subtabs } from '@/components/Subtabs';
+import type { MeetDay } from '@/logic/meet';
 import { useSea } from '@/state/sea';
-import { colors } from '@/theme';
+import { colors, radius, space, type } from '@/theme';
 import type { Plan } from '@/logic/match';
-
-const reasonLabel = {
-  crush: 'Mutual crush',
-  nearby: 'Real-life crush',
-  alike: 'Shared taste',
-};
 
 const statusLabel = {
   'needs-time': 'Pick a time',
@@ -20,32 +22,90 @@ const statusLabel = {
 };
 
 export default function PlansScreen() {
-  const { plans, confirmPlan, swapPlan } = useSea();
-  const [tab, setTab] = useState<'open' | 'set'>('open');
-  const meetups = plans.filter((plan) => plan.reason !== 'nearby' && (tab === 'set' ? plan.status === 'set' : plan.status !== 'set'));
+  const { plans, heldSlotKeys, confirmPlan, swapPlan, changeSetTime, confirmSetTime, addDateWindow } = useSea();
+  const { social } = useSea();
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<'open' | 'set' | 'messages'>(
+    params.tab === 'set' || params.tab === 'messages' ? params.tab : 'open',
+  );
+  const matches = plans.filter((plan) => plan.reason !== 'alike');
+  const meetups = matches.filter((plan) => (tab === 'set' ? plan.status === 'set' : plan.status !== 'set'));
+  const unread = social.unreadMessages;
 
   return (
-    <Screen>
-      <ScrollView contentContainerStyle={styles.page}>
+    <Screen corner={<AlertsBell />}>
+      <View style={styles.header}>
         <Text style={styles.title}>Date</Text>
         <Subtabs
           tabs={[
             { id: 'open', label: 'Open' },
             { id: 'set', label: 'Set' },
+            { id: 'messages', label: unread > 0 ? `Messages ${unread}` : 'Messages' },
           ]}
           value={tab}
           onChange={setTab}
         />
-        {meetups.length === 0 ? (
-          <Text style={styles.empty}>None yet.</Text>
+      </View>
+      <ScrollView style={styles.list} contentContainerStyle={styles.page} contentInsetAdjustmentBehavior="never">
+        {tab === 'messages' ? (
+          matches.length === 0 ? (
+            <EmptyState
+              icon="chat"
+              title="No messages yet"
+              body="When you match with someone, you can write to them here."
+            />
+          ) : (
+            matches.map((plan, index) => {
+              const thread = social.threads[plan.person.id] ?? [];
+              const last = thread[thread.length - 1];
+              const count = social.unread[plan.person.id] ?? 0;
+              return (
+                <Reveal key={plan.person.id} index={index}>
+                  <PressableScale
+                    accessibilityRole="button"
+                    scaleTo={0.98}
+                    onPress={() => router.push(`/chat/${plan.person.id}` as Href)}
+                    style={styles.threadWrap}
+                  >
+                    <Glass style={styles.thread}>
+                      <Image source={plan.person.photo} style={styles.threadPhoto} />
+                      <View style={styles.whoCopy}>
+                        <Text style={styles.name}>{plan.person.name}</Text>
+                        <Text style={[styles.preview, count > 0 && styles.previewNew]} numberOfLines={1}>
+                          {last ? last.text : 'Say hello'}
+                        </Text>
+                        {last ? <Text style={styles.threadWhen}>{formatWhen(last.at)}</Text> : null}
+                      </View>
+                      {count > 0 ? <View style={styles.unreadDot} /> : null}
+                    </Glass>
+                  </PressableScale>
+                </Reveal>
+              );
+            })
+          )
+        ) : meetups.length === 0 ? (
+          <EmptyState
+            icon="calendar"
+            title={tab === 'set' ? 'No dates set' : 'Nothing to plan yet'}
+            body={
+              tab === 'set'
+                ? 'Confirm a time in Open and it moves here.'
+                : 'Matches from Spark, Crush, and Street Crush show up here.'
+            }
+          />
         ) : (
-          meetups.map((plan) => (
+          meetups.map((plan, index) => (
+            <Reveal key={`${plan.reason}:${plan.person.id}`} index={index}>
             <PlanCard
-              key={`${plan.reason}:${plan.person.id}`}
               plan={plan}
+              bookedKeys={heldSlotKeys}
               onConfirm={() => confirmPlan(plan.person.id)}
               onSwap={() => swapPlan(plan.person.id)}
+              onChangeTime={() => changeSetTime(plan.person.id)}
+              onConfirmTime={() => confirmSetTime(plan.person.id)}
+              onPickTime={(window) => addDateWindow(window)}
             />
+            </Reveal>
           ))
         )}
       </ScrollView>
@@ -55,57 +115,108 @@ export default function PlansScreen() {
 
 function PlanCard({
   plan,
+  bookedKeys,
   onConfirm,
   onSwap,
+  onChangeTime,
+  onConfirmTime,
+  onPickTime,
 }: {
   plan: Plan;
+  bookedKeys: string[];
   onConfirm: () => void;
   onSwap: () => void;
+  onChangeTime: () => void;
+  onConfirmTime: () => void;
+  onPickTime: (window: { day: MeetDay; start: number; end: number }) => void;
 }) {
+  const status = plan.timePending
+    ? 'Confirm the new time.'
+    : plan.status === 'needs-time'
+      ? 'No matching time. Pick a time you can meet.'
+      : statusLabel[plan.status];
   return (
-    <View style={styles.card}>
-      <View style={styles.who}>
+    <Glass style={styles.card}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`View ${plan.person.name}'s profile`}
+        onPress={() => router.push(`/person/${plan.person.id}` as Href)}
+        style={({ pressed }) => [styles.who, pressed && styles.pressed]}
+      >
         <Image source={plan.person.photo} style={styles.photo} />
         <View style={styles.whoCopy}>
-          <Text style={styles.reason}>{reasonLabel[plan.reason]}</Text>
+          <Text style={styles.reason}>{plan.from}</Text>
           <Text style={styles.name}>
             {plan.person.name}, {plan.person.age}
           </Text>
+          <Text style={styles.profileLink}>View profile</Text>
         </View>
+      </Pressable>
+      <View style={styles.detail}>
+        {plan.slot ? (
+          <Text style={styles.when}>{plan.slot}</Text>
+        ) : (
+          <PickMeetTime slots={plan.person.availability} blocked={bookedKeys} onPick={onPickTime} />
+        )}
+        {plan.place ? <Text style={styles.place}>{plan.place}</Text> : null}
+        {plan.status !== 'set' && plan.conflicts?.length
+          ? plan.conflicts.map((conflict) => (
+              <Text key={conflict.key} style={styles.notice}>
+                {conflict.label} is already a date with {conflict.name}.
+              </Text>
+            ))
+          : null}
+        <Text style={styles.status}>{status}</Text>
       </View>
-      {plan.slot && plan.place ? (
-        <Text style={styles.when}>
-          {plan.place}
-          {'\n'}
-          {plan.slot}
-        </Text>
-      ) : null}
-      <Text style={styles.status}>{statusLabel[plan.status]}</Text>
+      <PressableScale
+        accessibilityRole="button"
+        onPress={() => router.push(`/chat/${plan.person.id}` as Href)}
+        style={styles.messageButton}
+      >
+        <Text style={styles.secondaryLabel}>Message {plan.person.name.split(' ')[0]}</Text>
+      </PressableScale>
       {plan.status === 'suggested' ? (
         <View style={styles.actions}>
-          <Pressable
-            accessibilityRole="button"
-            disabled={plan.remainingSwaps === 0}
-            onPress={onSwap}
-            style={[styles.secondary, plan.remainingSwaps === 0 && styles.disabled]}
-          >
-            <Text style={styles.secondaryLabel}>
-              {plan.remainingSwaps > 0 ? 'Swap time' : 'No other time'}
-            </Text>
+          <Pressable accessibilityRole="button" onPress={onSwap} style={styles.secondary}>
+            <Text style={styles.secondaryLabel}>Swap time</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={onConfirm} style={styles.primary}>
             <Text style={styles.primaryLabel}>Confirm</Text>
           </Pressable>
         </View>
       ) : null}
-    </View>
+      {plan.status === 'set' ? (
+        <View style={styles.actions}>
+          <Pressable accessibilityRole="button" onPress={onChangeTime} style={styles.secondary}>
+            <Text style={styles.secondaryLabel}>Change time</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {plan.status === 'waiting' ? (
+        <View style={styles.actions}>
+          <Pressable accessibilityRole="button" onPress={onChangeTime} style={styles.secondary}>
+            <Text style={styles.secondaryLabel}>Change time</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={onConfirmTime} style={styles.primary}>
+            <Text style={styles.primaryLabel}>Confirm</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </Glass>
   );
 }
 
 const styles = StyleSheet.create({
+  header: {
+    paddingHorizontal: space.xl,
+    paddingTop: space.sm,
+    backgroundColor: colors.sea,
+  },
+  list: {
+    flex: 1,
+  },
   page: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
+    paddingHorizontal: space.xl,
     paddingBottom: 32,
   },
   kicker: {
@@ -116,41 +227,35 @@ const styles = StyleSheet.create({
     color: colors.mist,
   },
   title: {
-    marginTop: 4,
-    fontSize: 32,
-    fontWeight: '700',
-    color: colors.foam,
-  },
-  lead: {
-    marginTop: 10,
-    marginBottom: 16,
-    fontSize: 16,
-    lineHeight: 23,
-    color: colors.mist,
-  },
-  empty: {
-    fontSize: 16,
-    lineHeight: 23,
+    marginTop: space.xs,
+    ...type.display,
     color: colors.foam,
   },
   card: {
-    backgroundColor: colors.card,
-    borderRadius: 22,
-    padding: 16,
-    marginBottom: 12,
+    borderRadius: radius.lg,
+    padding: space.lg,
+    marginBottom: space.md,
   },
   who: {
     flexDirection: 'row',
-    gap: 12,
+    gap: space.md,
     alignItems: 'center',
+  },
+  pressed: {
+    opacity: 0.86,
   },
   photo: {
     width: 84,
     height: 84,
-    borderRadius: 18,
+    borderRadius: radius.md,
   },
   whoCopy: {
     flex: 1,
+  },
+  profileLink: {
+    marginTop: 6,
+    color: colors.coral,
+    ...type.label,
   },
   reason: {
     fontSize: 12,
@@ -160,22 +265,82 @@ const styles = StyleSheet.create({
     color: colors.coral,
   },
   name: {
-    marginTop: 4,
-    fontSize: 22,
-    fontWeight: '700',
+    marginTop: space.xs,
+    ...type.title,
     color: colors.ink,
   },
+  detail: {
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+  },
   when: {
-    marginTop: 8,
     fontSize: 16,
     lineHeight: 23,
     color: colors.ink,
   },
+  place: {
+    marginTop: space.xs,
+    fontSize: 16,
+    lineHeight: 23,
+    color: colors.ink,
+  },
+  notice: {
+    marginTop: space.sm,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.coral,
+  },
   status: {
-    marginTop: 8,
+    marginTop: space.sm,
     fontSize: 14,
     lineHeight: 20,
     color: colors.muted,
+  },
+  messageButton: {
+    minHeight: 44,
+    marginTop: 14,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  threadWrap: {
+    marginBottom: space.md,
+  },
+  thread: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.lg,
+  },
+  threadPhoto: {
+    width: 64,
+    height: 64,
+    borderRadius: 16,
+  },
+  preview: {
+    marginTop: 2,
+    fontSize: 15,
+    color: colors.muted,
+  },
+  previewNew: {
+    color: colors.ink,
+    fontWeight: '700',
+  },
+  threadWhen: {
+    marginTop: 2,
+    fontSize: 12,
+    color: colors.muted,
+  },
+  unreadDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.coral,
   },
   actions: {
     flexDirection: 'row',
